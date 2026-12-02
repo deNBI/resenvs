@@ -113,15 +113,20 @@
       register: flavor_info
       when: update
 
+    - name: Set min ram threshold (MB)
+      ansible.builtin.set_fact:
+        resenv_min_ram_mb: "{{ [resenv_min_ram_gb * 1024, 4096] | max | int }}"
+      when: update
+
     - name: Select smallest flavor with enough disk and ram (no gpu/highmem)
       ansible.builtin.set_fact:
         chosen_flavor: >-
           {{
             (flavor_info.flavors
              | rejectattr('name', 'search', '(?i)(gpu|highmem)')
-             | selectattr('disk', 'ge', base_image_virtual_size_gb)
+             | selectattr('disk', 'ge', base_image_virtual_size_gb | int)
              | selectattr('vcpus', 'ge', 2)
-             | selectattr('ram', 'ge', [resenv_min_ram_gb * 1024, 4096] | max)
+             | selectattr('ram', 'ge', resenv_min_ram_mb)
              | sort(attribute='ram')
              | sort(attribute='disk')
              | first).name
