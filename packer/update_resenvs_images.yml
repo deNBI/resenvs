@@ -45,6 +45,15 @@
       args:
         executable: python3
 
+    - name: Read resenv metadata (for min_ram)
+      ansible.builtin.command: cat ./{{ resenv }}_metadata.json
+      register: resenv_metadata_json
+      changed_when: false
+
+    - name: Set min_ram fact (GB, from metadata or default 2)
+      ansible.builtin.set_fact:
+        resenv_min_ram_gb: "{{ (resenv_metadata_json.stdout | from_json).get('min_ram', 2) | int }}"
+
     - name: Set Base Images
       ansible.builtin.set_fact:
         base_images: "{{ images.images
@@ -95,6 +104,29 @@
           or (resenv_images | length > 0 and ((resenv_images | last).properties.md5_hash | trim | default('undefined')) != (md5_hash.stdout | trim))
           or (resenv_images | length > 0 and (((lookup('pipe', 'date +%s') | int) - ((resenv_images | last).created_at | to_datetime('%Y-%m-%dT%H:%M:%SZ')).timestamp()) | int // 86400) > 7)
 
+    - name: Get base image virtual size in GB
+      ansible.builtin.set_fact:
+        base_image_virtual_size_gb: "{{ ((base_images | last).min_disk | default(0)) | int }}"
+
+    - name: List available OpenStack flavors
+      openstack.cloud.compute_flavor_info:
+      register: flavor_info
+      when: update
+
+    - name: Select smallest flavor with enough disk and ram (no gpu/highmem)
+      ansible.builtin.set_fact:
+        chosen_flavor: >-
+          {{
+            (flavor_info.flavors
+             | rejectattr('name', 'search', '(?i)(gpu|highmem)')
+             | selectattr('disk', 'ge', base_image_virtual_size_gb)
+             | selectattr('ram', 'ge', resenv_min_ram_gb * 1024)
+             | sort(attribute='ram')
+             | sort(attribute='disk')
+             | first).name
+          }}
+      when: update
+
     - name: Build new {{ resenv }} image - {{ os_distro }} {{ os_version }}
       ansible.builtin.command: >
         packer build
@@ -108,6 +140,7 @@
           -var "github_hash={{ github_hash.stdout }}"
           -var "github_token={{ lookup('env', 'GITHUB_REPO_TOKEN') }}"
           -var "source_image_name={{ latest_base_image_name }}"
+          -var "flavor={{ chosen_flavor }}"
           ../{{ resenv }}/packer_{{ lookup('vars', resenv + '_tag') }}.json
       when: update
       changed_when: false

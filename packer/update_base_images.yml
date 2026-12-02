@@ -167,8 +167,7 @@
           or (base_images | length > 0 and (((lookup('pipe', 'date +%s') | int) - ((base_images | last).created_at | to_datetime('%Y-%m-%dT%H:%M:%SZ')).timestamp()) | int // 86400) > 7)
 
     - name: List available OpenStack flavors
-      community.general.openstack_info:
-        resource: flavor
+      openstack.cloud.compute_flavor_info:
       register: flavor_info
       when: update
 
