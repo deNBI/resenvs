@@ -120,7 +120,8 @@
             (flavor_info.flavors
              | rejectattr('name', 'search', '(?i)(gpu|highmem)')
              | selectattr('disk', 'ge', base_image_virtual_size_gb)
-             | selectattr('ram', 'ge', resenv_min_ram_gb * 1024)
+             | selectattr('vcpus', 'ge', 2)
+             | selectattr('ram', 'ge', [resenv_min_ram_gb * 1024, 4096] | max)
              | sort(attribute='ram')
              | sort(attribute='disk')
              | first).name
