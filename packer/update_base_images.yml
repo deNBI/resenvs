@@ -77,7 +77,7 @@
 
     - name: Resize shrunk qcow2 to 20G
       ansible.builtin.command: >
-        qemu-img resize
+        qemu-img resize --shrink
         "{{ downloaded_filename | basename }}.shrunk"
         20G
       when: update and downloaded_filename is defined
