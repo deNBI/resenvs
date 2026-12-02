@@ -77,7 +77,7 @@
 
     - name: Set virtual disk size fact (GB, rounded up)
       ansible.builtin.set_fact:
-        image_virtual_size_gb: "{{ (qcow2_info.stdout | from_json)['virtual-size'] | int | round(0, 'ceil') | int | div(1024**3) }}"
+        image_virtual_size_gb: "{{ ((qcow2_info.stdout | from_json)['virtual-size'] | int) // (1024**3) }}"
       when: update and downloaded_filename is defined
 
     - name: Upload image to Openstack
