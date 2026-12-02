@@ -12,6 +12,14 @@
     - networks.json
 
   tasks:
+    - name: Ensure qemu-utils is installed (needed for qcow2 shrink)
+      ansible.builtin.package:
+        name: qemu-utils
+        state: present
+      become: true
+      when: ansible_facts['os_family'] == 'Debian'
+      tags: [always]
+
     - name: Set Update default false
       ansible.builtin.set_fact:
         update: false
@@ -59,11 +67,27 @@
         downloaded_filename: "{{ download_result.stdout_lines[0] | regex_replace('^`([^`]+)` -> `(.+)`$', '\\2') }}"
       when: update and download_result.stdout_lines | length > 0
 
+    - name: Shrink qcow2 virtual size to 20G
+      ansible.builtin.command: >
+        qemu-img convert -c -f qcow2 -O qcow2
+        "{{ downloaded_filename }}"
+        "{{ downloaded_filename | basename }}.shrunk"
+      when: update and downloaded_filename is defined
+      changed_when: false
+
+    - name: Resize shrunk qcow2 to 20G
+      ansible.builtin.command: >
+        qemu-img resize
+        "{{ downloaded_filename | basename }}.shrunk"
+        20G
+      when: update and downloaded_filename is defined
+      changed_when: false
+
     - name: Upload image to Openstack
       openstack.cloud.image:
         name: "{{ name }} de.NBI BUILD ({{ date_time }})"
         state: present
-        filename: "{{ downloaded_filename }}"
+        filename: "{{ downloaded_filename | basename }}.shrunk"
         tags:
           - portalclient
           - "{{ base_image_build_tag }}"
@@ -81,6 +105,12 @@
         path: "{{ name }}"
         state: absent
       when: download_result is defined
+
+    - name: Delete local shrunk qcow2
+      ansible.builtin.file:
+        path: "{{ downloaded_filename | basename }}.shrunk"
+        state: absent
+      when: update and downloaded_filename is defined
 
     - name: Set Update Fact to false
       ansible.builtin.set_fact:
