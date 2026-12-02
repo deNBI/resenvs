@@ -67,27 +67,24 @@
         downloaded_filename: "{{ download_result.stdout_lines[0] | regex_replace('^`([^`]+)` -> `(.+)`$', '\\2') }}"
       when: update and download_result.stdout_lines | length > 0
 
-    - name: Shrink qcow2 virtual size to 20G
+    - name: Get qcow2 virtual size in GB
       ansible.builtin.command: >
-        qemu-img convert -c -f qcow2 -O qcow2
+        qemu-img info --output=json
         "{{ downloaded_filename }}"
-        "{{ downloaded_filename | basename }}.shrunk"
+      register: qcow2_info
       when: update and downloaded_filename is defined
       changed_when: false
 
-    - name: Resize shrunk qcow2 to 20G
-      ansible.builtin.command: >
-        qemu-img resize --shrink
-        "{{ downloaded_filename | basename }}.shrunk"
-        20G
+    - name: Set virtual disk size fact (GB, rounded up)
+      ansible.builtin.set_fact:
+        image_virtual_size_gb: "{{ (qcow2_info.stdout | from_json).virtual-size // (1024**3) | int + 1 if (qcow2_info.stdout | from_json).virtual-size % (1024**3) > 0 else (qcow2_info.stdout | from_json).virtual-size // (1024**3) | int }}"
       when: update and downloaded_filename is defined
-      changed_when: false
 
     - name: Upload image to Openstack
       openstack.cloud.image:
         name: "{{ name }} de.NBI BUILD ({{ date_time }})"
         state: present
-        filename: "{{ downloaded_filename | basename }}.shrunk"
+        filename: "{{ downloaded_filename }}"
         tags:
           - portalclient
           - "{{ base_image_build_tag }}"
@@ -105,12 +102,6 @@
         path: "{{ name }}"
         state: absent
       when: download_result is defined
-
-    - name: Delete local shrunk qcow2
-      ansible.builtin.file:
-        path: "{{ downloaded_filename | basename }}.shrunk"
-        state: absent
-      when: update and downloaded_filename is defined
 
     - name: Set Update Fact to false
       ansible.builtin.set_fact:
@@ -175,6 +166,24 @@
           or (github_hash_from_image != github_hash.stdout | trim or md5_checksum_from_image != md5_hash.stdout |trim)
           or (base_images | length > 0 and (((lookup('pipe', 'date +%s') | int) - ((base_images | last).created_at | to_datetime('%Y-%m-%dT%H:%M:%SZ')).timestamp()) | int // 86400) > 7)
 
+    - name: List available OpenStack flavors
+      community.general.openstack_info:
+        resource: flavor
+      register: flavor_info
+      when: update
+
+    - name: Select smallest flavor with enough disk (no gpu/highmem)
+      ansible.builtin.set_fact:
+        chosen_flavor: >-
+          {{
+            (flavor_info.flavors
+             | rejectattr('name', 'search', '(?i)(gpu|highmem)')
+             | selectattr('disk', 'ge', image_virtual_size_gb)
+             | sort(attribute='disk')
+             | first).name
+          }}
+      when: update
+
     - name: Build new Base image -{{ os_distro }} {{ os_version }}
       ansible.builtin.command: >
         packer build
@@ -186,6 +195,7 @@
           -var "network={{ lookup('vars', location + '_' + upload_environment) }}"
           -var "location={{ location }}"
           -var "source_image_name={{ source_image_name }}"
+          -var "flavor={{ chosen_flavor }}"
           ../base/packer_base.json
       when: update
       changed_when: false
