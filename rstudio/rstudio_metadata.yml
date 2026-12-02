@@ -1,8 +1,9 @@
 ---
 template_name: rstudio
-is_maintained: true
+is_maintained: true # später status, von uns gesetzt
 port: 8787
-needs_forc_support: true
+needs_forc_support: true # erstmal default true
+# von uns gesetzt
 forc_versions:
   - v04
   - v03
@@ -17,9 +18,10 @@ securitygroup_ssh: false
 create_only_backend: false
 allow_disable_auth: false
 
+# community
 title: RStudio
 description: RStudio is an integrated development environment for R.
-logo_url: https://cloud.denbi.de/static/images/rstudio.png
+logo_url: https://cloud.denbi.de/static/images/rstudio.png # rechtlich klären
 info_url: ""
 community_driven: false
 wiki_link: "https://cloud.denbi.de/wiki/simple_vm/customization/#rstudio"
