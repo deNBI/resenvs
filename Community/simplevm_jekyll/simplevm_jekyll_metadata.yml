@@ -1,0 +1,33 @@
+---
+template_name: simplevm_shiny
+port: 8787
+
+title: Shiny - SimpleVM Demo
+description: Dummy Shiny application to demonstrate features of SimpleVM Web Service and SimpleVM Community Research Environment. This application is not intended for productive use. Please use the RStudio Community Research Environments.
+
+logo_url: https://cloud.denbi.de/static/images/rstudio.png # TODO: ???
+info_url: "" # TODO: remove??
+wiki_link: "https://cloud.denbi.de/wiki/simple_vm/customization/#rstudio"
+information_for_display:
+  version: v2026.11.0+203
+
+
+# FILLED BY DEV TEAM - do not change manually
+community_driven: true
+is_maintained: true # TODO: update name to status?
+
+securitygroup_name: _rstudio # TODO: ?
+securitygroup_description: Rstudio
+securitygroup_ssh: false
+
+create_only_backend: false
+allow_disable_auth: false
+needs_forc_support: true
+forc_versions:
+  - v04
+  - v03
+  - v02
+  - v01
+incompatible_versions: []
+direction: ingress
+protocol: tcp

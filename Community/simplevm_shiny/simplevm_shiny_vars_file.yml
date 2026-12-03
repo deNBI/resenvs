@@ -1,0 +1,8 @@
+---
+rstudio_vars:
+  template_version:
+  create_only_backend: false
+  default_user: ubuntu
+  default_password: simplevm
+  RSESSION_FILE_PATH: /etc/rstudio/rsession.conf
+  RSTUDIO_VERSION: v2026.11.0+203
