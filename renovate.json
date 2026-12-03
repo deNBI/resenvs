@@ -9,8 +9,8 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "/guacamole/roles/guacamole/vars/main\\.yml/",
-        "/guacamole/guacamole_metadata\\.yml/"
+        "SimpleVM/guacamole/roles/guacamole/vars/main\\.yml",
+        "SimpleVM/guacamole/guacamole_metadata\\.yml"
       ],
       "matchStrings": [
         "guacamole_version: (?<currentValue>.*?)\\n",
@@ -22,8 +22,8 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "/conda/conda_vars_file\\.yml/",
-        "/jupyterlab/jupyterlab_vars_file\\.yml/"
+        "SimpleVM/conda/conda_vars_file\\.yml",
+        "SimpleVM/jupyterlab/jupyterlab_vars_file\\.yml"
       ],
       "matchStrings": [
         "MINI_FORGE_RELEASE: (?<currentValue>.*?)\\n"
@@ -34,7 +34,7 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "/generic/generic_vars\\.yml/"
+        "SimpleVM/generic/generic_vars\\.yml"
       ],
       "matchStrings": [
         "SIMPLEVM_METADATA_VERSION: (?<currentValue>.*?)\\n"
@@ -45,8 +45,8 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "/rstudio/rstudio_vars_file\\.yml/",
-        "/rstudio/rstudio_metadata\\.yml/"
+        "SimpleVM/rstudio/rstudio_vars_file\\.yml",
+        "SimpleVM/rstudio/rstudio_metadata\\.yml"
       ],
       "matchStrings": [
         "RSTUDIO_VERSION: (?<currentValue>.*?)\\n",
@@ -59,9 +59,8 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "/vscode/vscode_vars_file\\.yml/",
-        "/vscode/vscode_metadata\\.yml/",
-        "/vscode_cwl/vscode_cwl_metadata\\.yml/"
+        "SimpleVM/vscode/vscode_vars_file\\.yml",
+        "SimpleVM/vscode/vscode_metadata\\.yml"
       ],
       "matchStrings": [
         "VSCODE_VERSION: (?<currentValue>.*?)\\n",
@@ -73,8 +72,8 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "theiaide/theiaide_vars_file\\.yml",
-        "theiaide/theiaide_metadata\\.yml"
+        "SimpleVM/theiaide/theiaide_vars_file\\.yml",
+        "SimpleVM/theiaide/theiaide_metadata\\.yml"
       ],
       "matchStrings": [
         "THEIA_VERSION:\\s*\"?(?<currentValue>v?[0-9]+\\.[0-9]+\\.[0-9]+)\"?",
@@ -86,7 +85,7 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "/jupyterlab/jupyterlab_env\\.yml/"
+        "SimpleVM/jupyterlab/jupyterlab_env\\.yml"
       ],
       "matchStrings": [
         "# renovate datasource=conda\\sdepName=(?<depName>.*?)\\s+- [a-z0-9]+==\"?(?<currentValue>.*)\"?"

@@ -12,8 +12,8 @@ profile: # min, basic, moderate,safety, shared, production
 exclude_paths:
   - .cache/ # implicit unless exclude_paths is defined in config
   - .github/
-  - guacamole/roles/guacamole/tests/test.yml/
-  - ./packer/requirements.yml
+  - SimpleVM/guacamole/roles/guacamole/tests/test.yml/
+  - ./SimpleVM/packer/requirements.yml
 
 # Enable checking of loop variable prefixes in roles
 loop_var_prefix: "{role}_"
