@@ -3,15 +3,17 @@ template_name: simplevm_shiny
 port: 8787
 
 title: Shiny - SimpleVM Demo
-description: Dummy Shiny application to demonstrate features of SimpleVM Web Service and SimpleVM Community Research Environment. This application is not intended for productive use. Please use the RStudio Community Research Environments.
+description: Dummy Shiny application to demonstrate the features of SimpleVM.
+info_url: "https://cloud.denbi.de/wiki/simple_vm/customization/#shiny"
 
-logo_url: https://cloud.denbi.de/static/images/rstudio.png # TODO: ???
-info_url: "" # TODO: remove??
-wiki_link: "https://cloud.denbi.de/wiki/simple_vm/customization/#rstudio"
-# TODO: repo_url, version, sha
+logo_url: https://cloud.denbi.de/static/images/shiny.png
+repo_url: https://github.com/SimpleVM/simplevm-services-demo-shiny/archive/refs/tags/test.tar.gz
+repo_sha: d1398dc2b40606e963066dea8638d14d6de6a0a6
+
 information_for_display:
-  version: v2026.11.0+203
+  version: v2026.11.2
 
+meta_file_version: v1
 
 # FILLED BY DEV TEAM - do not change manually
 community_driven: true
