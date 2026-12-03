@@ -8,6 +8,7 @@ description: Dummy Shiny application to demonstrate features of SimpleVM Web Ser
 logo_url: https://cloud.denbi.de/static/images/rstudio.png # TODO: ???
 info_url: "" # TODO: remove??
 wiki_link: "https://cloud.denbi.de/wiki/simple_vm/customization/#rstudio"
+# TODO: repo_url, version, sha
 information_for_display:
   version: v2026.11.0+203
 
