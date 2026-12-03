@@ -5,23 +5,25 @@ set -euo pipefail
 
 src="$1"
 target=$(( $2 * 1024 * 1024 * 1024 ))
-raw="${src}.raw"
-part="${src}.part"
-pt="${src}.pt"
 out="${src}.shrunk.qcow2"
-trap 'rm -f "$raw" "$part" "$pt"' EXIT
+# work files without spaces, next to the source image
+work=$(mktemp -d "$(dirname "$src")/shrink.XXXXXX")
+raw="${work}/disk.raw"
+part="${work}/root.img"
+pt="${work}/table.dump"
+trap 'rm -rf "$work"' EXIT
 
 qemu-img convert -O raw "$src" "$raw"
 
 # root = partition with the highest end; all others must lie before it
-read -r root_dev start size others_end < <(sfdisk -J "$raw" | python3 -c '
+read -r start_sec start size others_end < <(sfdisk -J "$raw" | python3 -c '
 import json, sys
 t = json.load(sys.stdin)["partitiontable"]
 ss = t.get("sectorsize", 512)
 parts = sorted(t["partitions"], key=lambda p: p["start"] + p["size"])
 root = parts[-1]
 others = max([p["start"] + p["size"] for p in parts[:-1]] or [0])
-print(root["node"], root["start"] * ss, root["size"] * ss, others * ss)
+print(root["start"], root["start"] * ss, root["size"] * ss, others * ss)
 ')
 [ "$others_end" -le "$start" ] || { echo "root partition is not the last one" >&2; exit 1; }
 
@@ -38,7 +40,7 @@ if [ "$size" -gt "$new_size" ]; then
 
   sfdisk -d "$raw" \
     | grep -v -e '^last-lba:' -e '^first-lba:' \
-    | sed -E "s|^(${root_dev} *:.*size= *)[0-9]+|\1$(( new_size / 512 ))|" > "$pt"
+    | sed -E "s|(start= *${start_sec}, *size= *)[0-9]+|\1$(( new_size / 512 ))|" > "$pt"
 
   # drop old root data, then write shrunk fs into the (now sparse) area
   truncate -s "$start" "$raw"
