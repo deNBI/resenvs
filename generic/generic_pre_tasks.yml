@@ -125,6 +125,5 @@
   ansible.builtin.apt:
     name: denbi-monitoring-conf
     state: latest
-    update_cache: true
   environment:
     DEBIAN_FRONTEND: noninteractive
