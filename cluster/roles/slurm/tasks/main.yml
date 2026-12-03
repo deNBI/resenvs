@@ -1,9 +1,0 @@
----
-- ansible.builtin.debug:
-    msg: "[BIBIGRID] Setup Slurm"
-
-- name: Install Slurm base packages and dependencies
-  ansible.builtin.apt:
-    name:
-      - slurm-full
-    state: latest

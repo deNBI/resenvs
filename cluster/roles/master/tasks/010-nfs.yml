@@ -1,5 +1,0 @@
----
-- name: Install NFS server package
-  ansible.builtin.apt:
-    name: nfs-kernel-server
-    state: latest
