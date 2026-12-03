@@ -71,33 +71,12 @@
         downloaded_filename: "{{ download_result.stdout_lines[0] | regex_replace('^`([^`]+)` -> `(.+)`$', '\\2') }}"
       when: update and download_result.stdout_lines | length > 0
 
-    - name: Shrink image virtual size to {{ base_image_disk_gb }}G
-      ansible.builtin.shell: |
-        set -euo pipefail
-        src="{{ downloaded_filename }}"
-        raw="${src}.raw"
-        out="${src}.shrunk.qcow2"
-        target=$(( {{ base_image_disk_gb | int }} * 1024 * 1024 * 1024 ))
-        qemu-img convert -O raw "$src" "$raw"
-        pt=$(sfdisk -J "$raw")
-        label=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["partitiontable"]["label"])' <<<"$pt")
-        end=$(python3 -c 'import json,sys; t=json.load(sys.stdin)["partitiontable"]; print(max(p["start"]+p["size"] for p in t["partitions"])*t.get("sectorsize",512))' <<<"$pt")
-        # keep 1 MiB for the GPT backup header
-        if [ $(( end + 1048576 )) -gt "$target" ]; then
-          echo "partitions end at ${end} bytes, does not fit into ${target}" >&2
-          rm -f "$raw"
-          exit 1
-        fi
-        # rewrite GPT after shrink so backup header and last-lba fit the new size
-        sfdisk -d "$raw" | grep -v -e '^last-lba:' -e '^first-lba:' > "${raw}.pt"
-        qemu-img resize -f raw --shrink "$raw" "$target"
-        if [ "$label" = "gpt" ]; then sfdisk -q "$raw" < "${raw}.pt"; fi
-        rm -f "${raw}.pt"
-        qemu-img convert -c -O qcow2 "$raw" "$out"
-        rm -f "$raw"
-        echo "$out"
-      args:
-        executable: /bin/bash
+    - name: Shrink image (root fs + disk) to {{ base_image_disk_gb }}G
+      ansible.builtin.command:
+        argv:
+          - "{{ playbook_dir }}/shrink_image.sh"
+          - "{{ downloaded_filename }}"
+          - "{{ base_image_disk_gb | int }}"
       register: shrink_result
       when: update and downloaded_filename is defined
       changed_when: false
