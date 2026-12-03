@@ -5,6 +5,7 @@ port: 8787
 title: Shiny - SimpleVM Demo
 description: Dummy Shiny application to demonstrate the features of SimpleVM.
 info_url: "https://cloud.denbi.de/wiki/simple_vm/customization/#shiny"
+license: MIT
 
 logo_url: https://cloud.denbi.de/static/images/shiny.png
 repo_url: https://github.com/SimpleVM/simplevm-services-demo-shiny/archive/refs/tags/test.tar.gz
