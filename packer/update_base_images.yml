@@ -149,7 +149,14 @@
       when: base_images | length > 0 or base_image_build | length > 0
     - name: Set virtual disk size from source image (fallback if no download)
       ansible.builtin.set_fact:
-        image_virtual_size_gb: "{{ ((base_image_build | last if base_image_build | length > 0 else base_images | last).min_disk | default(0) | int) }}"
+        image_virtual_size_gb: >-
+          {{
+            [
+              (base_image_build | last if base_image_build | length > 0 else base_images | last).min_disk | default(0) | int,
+              ((base_image_build | last if base_image_build | length > 0 else base_images | last).size | default(0) | int) // (1024**3),
+              50
+            ] | max
+          }}
       when: update and image_virtual_size_gb is not defined
 
     - name: Extract GitHub Hash
