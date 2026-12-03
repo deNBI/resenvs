@@ -158,3 +158,22 @@
           resenv.pkr.hcl
       when: update
       changed_when: false
+
+    - name: Retrieve list of all images after build
+      openstack.cloud.image_info:
+      register: images_after_build
+      when: update
+
+    - name: Remove older {{ resenv }} images with duplicate names
+      ansible.builtin.include_tasks: remove_duplicate_images.yml
+      vars:
+        dedup_images: >-
+          {{
+            images_after_build.images
+            | selectattr('tags', 'contains', lookup('vars', resenv + '_tag'))
+            | selectattr('os_distro', '==', os_distro)
+            | selectattr('os_version', '==', os_version)
+            | rejectattr('tags', 'contains', 'cluster')
+            | list
+          }}
+      when: update
