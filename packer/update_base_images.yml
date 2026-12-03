@@ -7,6 +7,7 @@
     os_distro: ubuntu
     os_version: "20.04"
     s3_path: path
+    base_image_disk_gb: 20  # root disk of build flavor = final image size
   vars_files:
     - tags.json
     - networks.json
@@ -43,7 +44,10 @@
       ansible.builtin.set_fact:
         update: true
       when:
-        - (base_images | length == 0) or (base_images | last).created_at | to_datetime('%Y-%m-%dT%H:%M:%SZ') < date | to_datetime('%Y-%m-%dT%H:%M:%SZ')
+        - >-
+          (base_images | length == 0)
+          or (base_images | last).created_at | to_datetime('%Y-%m-%dT%H:%M:%SZ') < date | to_datetime('%Y-%m-%dT%H:%M:%SZ')
+          or ((base_images | last).virtual_size | default(0, true) | int) > (base_image_disk_gb | int) * 1024**3
 
 
     - name: Set Date Fact
@@ -67,24 +71,55 @@
         downloaded_filename: "{{ download_result.stdout_lines[0] | regex_replace('^`([^`]+)` -> `(.+)`$', '\\2') }}"
       when: update and download_result.stdout_lines | length > 0
 
-    - name: Get qcow2 virtual size in GB
-      ansible.builtin.command: >
-        qemu-img info --output=json
-        "{{ downloaded_filename }}"
-      register: qcow2_info
+    - name: Shrink image virtual size to {{ base_image_disk_gb }}G
+      ansible.builtin.shell: |
+        set -euo pipefail
+        src="{{ downloaded_filename }}"
+        raw="${src}.raw"
+        out="${src}.shrunk.qcow2"
+        target=$(( {{ base_image_disk_gb | int }} * 1024 * 1024 * 1024 ))
+        qemu-img convert -O raw "$src" "$raw"
+        pt=$(sfdisk -J "$raw")
+        label=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["partitiontable"]["label"])' <<<"$pt")
+        end=$(python3 -c 'import json,sys; t=json.load(sys.stdin)["partitiontable"]; print(max(p["start"]+p["size"] for p in t["partitions"])*t.get("sectorsize",512))' <<<"$pt")
+        # keep 1 MiB for the GPT backup header
+        if [ $(( end + 1048576 )) -gt "$target" ]; then
+          echo "partitions end at ${end} bytes, does not fit into ${target}" >&2
+          rm -f "$raw"
+          exit 1
+        fi
+        # rewrite GPT after shrink so backup header and last-lba fit the new size
+        sfdisk -d "$raw" | grep -v -e '^last-lba:' -e '^first-lba:' > "${raw}.pt"
+        qemu-img resize -f raw --shrink "$raw" "$target"
+        if [ "$label" = "gpt" ]; then sfdisk -q "$raw" < "${raw}.pt"; fi
+        rm -f "${raw}.pt"
+        qemu-img convert -c -O qcow2 "$raw" "$out"
+        rm -f "$raw"
+        echo "$out"
+      args:
+        executable: /bin/bash
+      register: shrink_result
       when: update and downloaded_filename is defined
       changed_when: false
 
-    - name: Set virtual disk size fact (GB, rounded up)
+    - name: Set shrunk image facts
       ansible.builtin.set_fact:
-        image_virtual_size_gb: "{{ ((qcow2_info.stdout | from_json)['virtual-size'] | int) // (1024**3) }}"
+        upload_filename: "{{ shrink_result.stdout_lines | last }}"
+        image_virtual_size_gb: "{{ base_image_disk_gb | int }}"
       when: update and downloaded_filename is defined
+
+    - name: Remove existing image with same name (e.g. oversized one)
+      openstack.cloud.image:
+        name: "{{ name }} de.NBI BUILD ({{ date_time }})"
+        state: absent
+      when: update and upload_filename is defined
 
     - name: Upload image to Openstack
       openstack.cloud.image:
         name: "{{ name }} de.NBI BUILD ({{ date_time }})"
         state: present
-        filename: "{{ downloaded_filename }}"
+        filename: "{{ upload_filename }}"
+        min_disk: "{{ base_image_disk_gb | int }}"
         tags:
           - portalclient
           - "{{ base_image_build_tag }}"
@@ -94,14 +129,17 @@
           os_version: "{{ os_version }}"
           description: Ubuntu is a free and open source operating system and Linux distribution based on Debian.
           image_type: image
-      when: update and download_result is defined
+      when: update and upload_filename is defined
 
 
-    - name: Delete local uploaded file
+    - name: Delete local image files
       ansible.builtin.file:
-        path: "{{ name }}"
+        path: "{{ item }}"
         state: absent
-      when: download_result is defined
+      loop:
+        - "{{ downloaded_filename }}"
+        - "{{ upload_filename | default(downloaded_filename) }}"
+      when: downloaded_filename is defined
 
     - name: Set Update Fact to false
       ansible.builtin.set_fact:
@@ -153,8 +191,8 @@
           {{
             [
               (base_image_build | last if base_image_build | length > 0 else base_images | last).min_disk | default(0) | int,
-              ((base_image_build | last if base_image_build | length > 0 else base_images | last).size | default(0) | int) // (1024**3),
-              50
+              ((base_image_build | last if base_image_build | length > 0 else base_images | last).virtual_size | default(0, true) | int) // (1024**3),
+              base_image_disk_gb | int
             ] | max
           }}
       when:
@@ -191,7 +229,8 @@
           {{
             (flavor_info.flavors
              | rejectattr('name', 'search', '(?i)(gpu|highmem)')
-             | selectattr('disk', 'ge', image_virtual_size_gb | int)
+             | selectattr('disk', 'ge', [image_virtual_size_gb | int, base_image_disk_gb | int] | max)
+             | selectattr('ephemeral', 'eq', 0)
              | selectattr('vcpus', 'ge', 2)
              | selectattr('ram', 'ge', 4096)
              | sort(attribute='ram')

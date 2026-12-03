@@ -13,7 +13,6 @@
          "source_image_name": "{{ user `source_image_name` }}",
          "networks":"{{user `network`}}",
          "flavor":"{{user `flavor`}}",
-         "image_size": 20,
          "ssh_username":"ubuntu",
          "ssh_clear_authorized_keys": true,
          "ssh_timeout":"15m",
