@@ -113,17 +113,18 @@
   environment:
     DEBIAN_FRONTEND: noninteractive
 
-- name: Install monitoring denbi telegraf
-  become: true
-  ansible.builtin.apt:
-    name: denbi-monitoring-conf
-    state: latest
-  environment:
-    DEBIAN_FRONTEND: noninteractive
-
-
 - name: Setup Docker
   ansible.builtin.import_tasks: ../generic/setup_docker.yml
 
 - name: Install Metadata-Service
   ansible.builtin.import_tasks: ../generic/install_metadata_service.yml
+
+# needs the apt.bi.denbi.de repo added by install_metadata_service.yml
+- name: Install monitoring denbi telegraf
+  become: true
+  ansible.builtin.apt:
+    name: denbi-monitoring-conf
+    state: latest
+    update_cache: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive

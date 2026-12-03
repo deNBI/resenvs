@@ -68,6 +68,11 @@
           | selectattr('os_version', '==', os_version)
           | sort(attribute='created_at') }}"
 
+    - name: Fail when no base image exists at this location yet
+      ansible.builtin.fail:
+        msg: "No {{ base_image_tag }} image for {{ os_distro }} {{ os_version }} at {{ location }} - build the base image first."
+      when: base_images | length == 0
+
     - name: Set latest base image name
       ansible.builtin.set_fact:
         latest_base_image_name: "{{ (base_images | last).name }}"
