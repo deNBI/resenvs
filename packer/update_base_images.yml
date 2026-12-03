@@ -209,9 +209,9 @@
             (flavor_info.flavors
              | rejectattr('name', 'search', '(?i)(gpu|highmem)')
              | selectattr('disk', 'ge', [image_virtual_size_gb | int, base_image_disk_gb | int] | max)
-             | selectattr('ephemeral', 'eq', 0)
              | selectattr('vcpus', 'ge', 2)
              | selectattr('ram', 'ge', 4096)
+             | sort(attribute='ephemeral')
              | sort(attribute='ram')
              | sort(attribute='disk')
              | first).name

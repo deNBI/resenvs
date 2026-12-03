@@ -127,6 +127,7 @@
              | selectattr('disk', 'ge', base_image_virtual_size_gb | int)
              | selectattr('vcpus', 'ge', 2)
              | selectattr('ram', 'ge', resenv_min_ram_mb)
+             | sort(attribute='ephemeral')
              | sort(attribute='ram')
              | sort(attribute='disk')
              | first).name
