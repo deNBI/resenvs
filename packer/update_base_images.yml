@@ -157,7 +157,9 @@
               50
             ] | max
           }}
-      when: update and image_virtual_size_gb is not defined
+      when:
+        - image_virtual_size_gb is not defined
+        - base_images | length > 0 or base_image_build | length > 0
 
     - name: Extract GitHub Hash
       ansible.builtin.set_fact:
@@ -189,7 +191,7 @@
           {{
             (flavor_info.flavors
              | rejectattr('name', 'search', '(?i)(gpu|highmem)')
-             | selectattr('disk', 'ge', image_virtual_size_gb)
+             | selectattr('disk', 'ge', image_virtual_size_gb | int)
              | selectattr('vcpus', 'ge', 2)
              | selectattr('ram', 'ge', 4096)
              | sort(attribute='ram')
