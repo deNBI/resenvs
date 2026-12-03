@@ -3,7 +3,8 @@
       "network":"",
       "os_distro":"",
       "os_version":"",
-      "location":""
+      "location":"",
+      "flavor":""
    },
    "builders":[
       {
@@ -12,7 +13,7 @@
          "source_image_name": "{{ user `source_image_name` }}",
          "networks":"{{user `network`}}",
          "use_blockstorage_volume": false,
-         "flavor":"de.NBI tiny",
+         "flavor":"{{user `flavor`}}",
          "ssh_username":"ubuntu",
          "ssh_clear_authorized_keys":true,
          "image_tags":[
