@@ -1,8 +1,0 @@
----
-- name: Install maria-db-server
-  ansible.builtin.apt:
-    name: mariadb-server
-
-- name: Install PyMySQL via pip
-  ansible.builtin.pip:
-    name: pymysql

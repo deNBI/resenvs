@@ -45,6 +45,21 @@
       args:
         executable: python3
 
+    - name: Read resenv metadata (for min_ram)
+      ansible.builtin.command: cat ./{{ resenv }}_metadata.json
+      register: resenv_metadata_json
+      changed_when: false
+
+    - name: Generate packer var file from {{ resenv }} metadata
+      ansible.builtin.copy:
+        content: "{{ {'resenv_metadata': resenv_metadata_json.stdout | from_json} | to_json }}"
+        dest: ./{{ resenv }}_metadata.pkrvars.json
+        mode: "0644"
+
+    - name: Set min_ram fact (GB, from metadata or default 2)
+      ansible.builtin.set_fact:
+        resenv_min_ram_gb: "{{ (resenv_metadata_json.stdout | from_json).get('min_ram', 2) | int }}"
+
     - name: Set Base Images
       ansible.builtin.set_fact:
         base_images: "{{ images.images
@@ -52,6 +67,11 @@
           | selectattr('os_distro', '==', os_distro)
           | selectattr('os_version', '==', os_version)
           | sort(attribute='created_at') }}"
+
+    - name: Fail when no base image exists at this location yet
+      ansible.builtin.fail:
+        msg: "No {{ base_image_tag }} image for {{ os_distro }} {{ os_version }} at {{ location }} - build the base image first."
+      when: base_images | length == 0
 
     - name: Set latest base image name
       ansible.builtin.set_fact:
@@ -65,6 +85,25 @@
           | selectattr('os_version', '==', os_version)
           | rejectattr('tags', 'search', 'cluster')
           | sort(attribute='created_at') }}"
+    - name: DEBUG - dump base/resenv image counts and each update condition
+      ansible.builtin.debug:
+        msg:
+          - "total_images={{ images.images | length }}"
+          - "base_images_count={{ base_images | length }}"
+          - "base_images_names={{ base_images | map(attribute='name') | list }}"
+          - "resenv_images_count={{ resenv_images | length }}"
+          - "resenv_images_names={{ resenv_images | map(attribute='name') | list }}"
+          - "os_distro={{ os_distro }} os_version={{ os_version }}"
+          - "COND1_base_images_nonempty={{ base_images | length > 0 }}"
+          - "COND2_resenv_missing_or_base_newer={{ resenv_images | length == 0 or ((base_images | last).created_at | to_datetime('%Y-%m-%dT%H:%M:%SZ') > (resenv_images | last).created_at | to_datetime('%Y-%m-%dT%H:%M:%SZ')) }}"
+          - "COND3_md5_changed={{ resenv_images | length > 0 and ((resenv_images | last).properties.md5_hash | trim | default('undefined')) != (md5_hash.stdout | trim) }}"
+          - "COND4_older_than_7_days={{ resenv_images | length > 0 and (now() - (resenv_images | last).created_at | to_datetime('%Y-%m-%dT%H:%M:%SZ')).days > 7 }}"
+          - "md5_hash={{ md5_hash.stdout }}"
+
+    # Rebuild if the resenv image is missing, the base image is newer, the source
+    # changed (md5), or the image is older than 7 days. Computed as a single
+    # quoted Jinja expression (no `when:` list) so the OR/AND semantics are
+    # unambiguous and short-circuit evaluation works as expected.
     - name: Set Update facts
       ansible.builtin.set_fact:
         update: true
@@ -76,11 +115,42 @@
           or (resenv_images | length > 0 and ((resenv_images | last).properties.md5_hash | trim | default('undefined')) != (md5_hash.stdout | trim))
           or (resenv_images | length > 0 and (((lookup('pipe', 'date +%s') | int) - ((resenv_images | last).created_at | to_datetime('%Y-%m-%dT%H:%M:%SZ')).timestamp()) | int // 86400) > 7)
 
+    - name: Get base image virtual size in GB
+      ansible.builtin.set_fact:
+        base_image_virtual_size_gb: "{{ ((base_images | last).min_disk | default(0)) | int }}"
+
+    - name: List available OpenStack flavors
+      openstack.cloud.compute_flavor_info:
+      register: flavor_info
+      when: update
+
+    - name: Set min ram threshold (MB)
+      ansible.builtin.set_fact:
+        resenv_min_ram_mb: "{{ [resenv_min_ram_gb * 1024, 4096] | max | int }}"
+      when: update
+
+    - name: Select smallest flavor with enough disk and ram (no gpu/highmem)
+      ansible.builtin.set_fact:
+        chosen_flavor: >-
+          {{
+            (flavor_info.flavors
+             | rejectattr('name', 'search', '(?i)(gpu|highmem)')
+             | selectattr('disk', 'ge', base_image_virtual_size_gb | int)
+             | selectattr('vcpus', 'ge', 2)
+             | selectattr('ram', 'ge', resenv_min_ram_mb)
+             | sort(attribute='ephemeral')
+             | sort(attribute='ram')
+             | sort(attribute='disk')
+             | first).name
+          }}
+      when: update
+
     - name: Build new {{ resenv }} image - {{ os_distro }} {{ os_version }}
       ansible.builtin.command: >
         packer build
-          -var-file=tags.json
-          -var-file=./{{ resenv }}_metadata.json
+          -var-file=./{{ resenv }}_metadata.pkrvars.json
+          -var "resenv={{ resenv }}"
+          -var "resenv_tag={{ lookup('vars', resenv + '_tag') }}"
           -var "os_distro={{ os_distro }}"
           -var "os_version={{ os_version }}"
           -var "network={{ lookup('vars', location + '_' + upload_environment) }}"
@@ -89,6 +159,26 @@
           -var "github_hash={{ github_hash.stdout }}"
           -var "github_token={{ lookup('env', 'GITHUB_REPO_TOKEN') }}"
           -var "source_image_name={{ latest_base_image_name }}"
-          ../{{ resenv }}/packer_{{ lookup('vars', resenv + '_tag') }}.json
+          -var "flavor={{ chosen_flavor }}"
+          resenv.pkr.hcl
       when: update
       changed_when: false
+
+    - name: Retrieve list of all images after build
+      openstack.cloud.image_info:
+      register: images_after_build
+      when: update
+
+    - name: Remove older {{ resenv }} images with duplicate names
+      ansible.builtin.include_tasks: remove_duplicate_images.yml
+      vars:
+        dedup_images: >-
+          {{
+            images_after_build.images
+            | selectattr('tags', 'contains', lookup('vars', resenv + '_tag'))
+            | selectattr('os_distro', '==', os_distro)
+            | selectattr('os_version', '==', os_version)
+            | rejectattr('tags', 'contains', 'cluster')
+            | list
+          }}
+      when: update
