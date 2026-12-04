@@ -1,5 +1,0 @@
----
-- name: Install NFS common package
-  ansible.builtin.apt:
-    name: nfs-common
-    state: latest

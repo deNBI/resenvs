@@ -50,6 +50,12 @@
       register: resenv_metadata_json
       changed_when: false
 
+    - name: Generate packer var file from {{ resenv }} metadata
+      ansible.builtin.copy:
+        content: "{{ {'resenv_metadata': resenv_metadata_json.stdout | from_json} | to_json }}"
+        dest: ./{{ resenv }}_metadata.pkrvars.json
+        mode: "0644"
+
     - name: Set min_ram fact (GB, from metadata or default 2)
       ansible.builtin.set_fact:
         resenv_min_ram_gb: "{{ (resenv_metadata_json.stdout | from_json).get('min_ram', 2) | int }}"
@@ -61,6 +67,11 @@
           | selectattr('os_distro', '==', os_distro)
           | selectattr('os_version', '==', os_version)
           | sort(attribute='created_at') }}"
+
+    - name: Fail when no base image exists at this location yet
+      ansible.builtin.fail:
+        msg: "No {{ base_image_tag }} image for {{ os_distro }} {{ os_version }} at {{ location }} - build the base image first."
+      when: base_images | length == 0
 
     - name: Set latest base image name
       ansible.builtin.set_fact:
@@ -137,8 +148,9 @@
     - name: Build new {{ resenv }} image - {{ os_distro }} {{ os_version }}
       ansible.builtin.command: >
         packer build
-          -var-file=tags.json
-          -var-file=./{{ resenv }}_metadata.json
+          -var-file=./{{ resenv }}_metadata.pkrvars.json
+          -var "resenv={{ resenv }}"
+          -var "resenv_tag={{ lookup('vars', resenv + '_tag') }}"
           -var "os_distro={{ os_distro }}"
           -var "os_version={{ os_version }}"
           -var "network={{ lookup('vars', location + '_' + upload_environment) }}"
@@ -148,6 +160,25 @@
           -var "github_token={{ lookup('env', 'GITHUB_REPO_TOKEN') }}"
           -var "source_image_name={{ latest_base_image_name }}"
           -var "flavor={{ chosen_flavor }}"
-          ../{{ resenv }}/packer_{{ lookup('vars', resenv + '_tag') }}.json
+          resenv.pkr.hcl
       when: update
       changed_when: false
+
+    - name: Retrieve list of all images after build
+      openstack.cloud.image_info:
+      register: images_after_build
+      when: update
+
+    - name: Remove older {{ resenv }} images with duplicate names
+      ansible.builtin.include_tasks: remove_duplicate_images.yml
+      vars:
+        dedup_images: >-
+          {{
+            images_after_build.images
+            | selectattr('tags', 'contains', lookup('vars', resenv + '_tag'))
+            | selectattr('os_distro', '==', os_distro)
+            | selectattr('os_version', '==', os_version)
+            | rejectattr('tags', 'contains', 'cluster')
+            | list
+          }}
+      when: update
