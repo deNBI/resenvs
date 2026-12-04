@@ -28,6 +28,20 @@ variable "github_token" {
   sensitive = true
 }
 
+# local syft binary, uploaded into the build VM
+variable "syft_bin" { type = string }
+
+variable "grype_bin" {
+  type    = string
+  default = "grype"
+}
+
+# grype severity threshold that fails the build, e.g. "critical"; empty = report only
+variable "grype_fail_on" {
+  type    = string
+  default = ""
+}
+
 # content of <resenv>_metadata.yml, values already converted to strings
 variable "resenv_metadata" {
   type    = map(string)
@@ -36,6 +50,8 @@ variable "resenv_metadata" {
 
 locals {
   image_prefix = lookup(var.resenv_metadata, "template_name", var.resenv)
+  report_name  = "${var.resenv}-${var.os_distro}${var.os_version}"
+  report_dir   = "${path.root}/reports"
 
   # keys of <resenv>_metadata.yml that become image properties
   metadata_keys = [
@@ -76,6 +92,33 @@ build {
       "-v",
       "--extra-vars",
       "resenv=${var.resenv} os_version=${var.os_version} location=${var.location} github_token=${var.github_token}",
+    ]
+  }
+
+  provisioner "file" {
+    source      = var.syft_bin
+    destination = "/tmp/syft"
+  }
+
+  provisioner "shell" {
+    inline = [
+      "echo '--- Generating SBOM with syft ---'",
+      "chmod +x /tmp/syft",
+      "sudo /tmp/syft scan dir:/ --source-name '${local.report_name}' --exclude './proc/**' --exclude './sys/**' --exclude './dev/**' --exclude './run/**' --exclude './tmp/**' -o syft-json=/tmp/${local.report_name}-sbom.json",
+      "sudo chown $(id -u):$(id -g) /tmp/${local.report_name}-sbom.json",
+    ]
+  }
+
+  provisioner "file" {
+    direction   = "download"
+    source      = "/tmp/${local.report_name}-sbom.json"
+    destination = "${local.report_dir}/"
+  }
+
+  provisioner "shell-local" {
+    inline = [
+      "if ! command -v ${var.grype_bin} >/dev/null; then echo 'grype not found, skipping scan'; exit 0; fi",
+      "${var.grype_bin} sbom:${local.report_dir}/${local.report_name}-sbom.json -o table -o json=${local.report_dir}/${local.report_name}-grype.json ${var.grype_fail_on != "" ? "--fail-on ${var.grype_fail_on}" : ""}",
     ]
   }
 

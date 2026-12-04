@@ -5,6 +5,10 @@
     resenv: rstudio
     location: bielefeld
     upload_environment: staging
+    scan_tools:
+      - { name: grype, version: 0.121.2 }
+      - { name: syft, version: 1.45.1 }
+    scan_tools_dir: "{{ playbook_dir }}/.bin"
   vars_files:
     - tags.json
     - networks.json
@@ -145,6 +149,38 @@
           }}
       when: update
 
+    - name: Create scan tool dirs
+      ansible.builtin.file:
+        path: "{{ scan_tools_dir }}/{{ item.name }}-{{ item.version }}"
+        state: directory
+        mode: "0755"
+      loop: "{{ scan_tools }}"
+      when: update
+
+    - name: Download scan tools (sha256 verified against release checksums)
+      ansible.builtin.get_url:
+        url: "{{ release_url }}/{{ archive }}"
+        checksum: "sha256:{{ release_url }}/{{ item.name }}_{{ item.version }}_checksums.txt"
+        dest: "{{ scan_tools_dir }}/{{ item.name }}-{{ item.version }}/{{ archive }}"
+        mode: "0644"
+      vars:
+        release_url: "https://github.com/anchore/{{ item.name }}/releases/download/v{{ item.version }}"
+        archive: "{{ item.name }}_{{ item.version }}_linux_{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}.tar.gz"
+      loop: "{{ scan_tools }}"
+      when: update
+
+    - name: Extract scan tools
+      ansible.builtin.unarchive:
+        src: "{{ tool_dir }}/{{ item.name }}_{{ item.version }}_linux_{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}.tar.gz"
+        dest: "{{ tool_dir }}"
+        include: ["{{ item.name }}"]
+        extra_opts: [--no-same-owner]
+        creates: "{{ tool_dir }}/{{ item.name }}"
+      vars:
+        tool_dir: "{{ scan_tools_dir }}/{{ item.name }}-{{ item.version }}"
+      loop: "{{ scan_tools }}"
+      when: update
+
     - name: Build new {{ resenv }} image - {{ os_distro }} {{ os_version }}
       ansible.builtin.command: >
         packer build
@@ -160,6 +196,8 @@
           -var "github_token={{ lookup('env', 'GITHUB_REPO_TOKEN') }}"
           -var "source_image_name={{ latest_base_image_name }}"
           -var "flavor={{ chosen_flavor }}"
+          -var "grype_bin={{ scan_tools_dir }}/grype-{{ (scan_tools | selectattr('name', '==', 'grype') | first).version }}/grype"
+          -var "syft_bin={{ scan_tools_dir }}/syft-{{ (scan_tools | selectattr('name', '==', 'syft') | first).version }}/syft"
           resenv.pkr.hcl
       when: update
       changed_when: false
