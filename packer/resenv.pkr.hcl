@@ -104,7 +104,7 @@ build {
     inline = [
       "echo '--- Generating SBOM with syft ---'",
       "chmod +x /tmp/syft",
-      "sudo /tmp/syft scan dir:/ --source-name '${local.report_name}' --exclude './proc/**' --exclude './sys/**' --exclude './dev/**' --exclude './run/**' --exclude './tmp/**' -o syft-json=/tmp/${local.report_name}-sbom.json",
+      "sudo /tmp/syft scan dir:/ --source-name '${local.report_name}' --select-catalogers -linux-kernel-cataloger --exclude './proc/**' --exclude './sys/**' --exclude './dev/**' --exclude './run/**' --exclude './tmp/**' -o syft-json=/tmp/${local.report_name}-sbom.json",
       "sudo chown $(id -u):$(id -g) /tmp/${local.report_name}-sbom.json",
     ]
   }

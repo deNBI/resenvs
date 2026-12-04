@@ -94,7 +94,15 @@
       args:
         chdir: "{{ theiaide_vars.THEIA_INSTALL_DIR  }}"
         executable: /bin/bash
+      environment:
+        # puppeteer (via @theia/cli) is only needed for tests, skip its bundled Chrome
+        PUPPETEER_SKIP_DOWNLOAD: "true"
       become_user: "{{ theiaide_vars.THEIA_USER }}"
+
+    - name: Remove bundled test browsers
+      ansible.builtin.file:
+        path: "/home/{{ theiaide_vars.THEIA_USER }}/.cache/puppeteer"
+        state: absent
 
     - name: Create theia systemd service
       ansible.builtin.copy:
