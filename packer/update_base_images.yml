@@ -234,3 +234,21 @@
       when: update
       changed_when: false
 
+
+    - name: Retrieve list of all images after build
+      openstack.cloud.image_info:
+      register: images_after_build
+      when: update
+
+    - name: Remove older base images with duplicate names
+      ansible.builtin.include_tasks: remove_duplicate_images.yml
+      vars:
+        dedup_images: >-
+          {{
+            images_after_build.images
+            | selectattr('tags', 'contains', base_image_tag)
+            | selectattr('os_distro', '==', os_distro)
+            | selectattr('os_version', '==', os_version)
+            | list
+          }}
+      when: update

@@ -48,6 +48,7 @@ mock_modules:
   - community.general.alternatives
   - openstack.cloud.image_info
   - openstack.cloud.image
+  - openstack.cloud.compute_flavor_info
 # Ansible-lint does not automatically load rules that have the 'opt-in' tag.
 # You must enable opt-in rules by listing each rule 'id' below.
 enable_list:

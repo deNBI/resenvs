@@ -1,0 +1,22 @@
+---
+# Deletes all but the newest image per name from dedup_images.
+- name: Find older images with duplicate names
+  ansible.builtin.set_fact:
+    duplicate_images: >-
+      {%- set ns = namespace(seen=[], dups=[]) -%}
+      {%- for img in dedup_images | sort(attribute='created_at', reverse=true) -%}
+      {%- if img.name in ns.seen -%}
+      {%- set ns.dups = ns.dups + [{'id': img.id, 'name': img.name, 'created_at': img.created_at}] -%}
+      {%- else -%}
+      {%- set ns.seen = ns.seen + [img.name] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.dups }}
+
+- name: Remove older images with duplicate names
+  openstack.cloud.image:
+    name: "{{ item.id }}"
+    state: absent
+  loop: "{{ duplicate_images }}"
+  loop_control:
+    label: "{{ item.name }} ({{ item.created_at }}, {{ item.id }})"
