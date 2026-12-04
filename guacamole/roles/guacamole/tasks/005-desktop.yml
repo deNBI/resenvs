@@ -11,7 +11,7 @@
 
 - name: Remove snap Firefox
   become: true
-  snap:
+  community.general.snap:
     name: firefox
     state: absent
 

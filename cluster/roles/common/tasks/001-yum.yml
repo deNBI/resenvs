@@ -1,4 +1,0 @@
----
-- name: RHEL based system
-  ansible.builtin.debug:
-    msg: Using yum to install packages
