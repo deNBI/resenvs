@@ -31,21 +31,40 @@
     state: present
     update_cache: true
 
-- name: Add MozillaTeam PPA
+# Mozilla's own repo instead of the PPA: no Launchpad API call needed
+- name: Download Mozilla APT repository key
   become: true
-  ansible.builtin.apt_repository:
-    repo: ppa:mozillateam/ppa
-    state: present
-    update_cache: true
+  ansible.builtin.get_url:
+    url: https://packages.mozilla.org/apt/repo-signing-key.gpg
+    dest: /etc/apt/keyrings/packages.mozilla.org.asc
+    mode: "0644"
+  register: guacamole_vnc_mozilla_key
+  until: guacamole_vnc_mozilla_key is succeeded
+  retries: 5
+  delay: 10
 
+- name: Add Mozilla APT repository in DEB822 format
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/mozilla.sources
+    content: |
+      Types: deb
+      URIs: https://packages.mozilla.org/apt
+      Suites: mozilla
+      Components: main
+      Signed-By: /etc/apt/keyrings/packages.mozilla.org.asc
+    mode: "0644"
+
+# 1000 is needed to replace Ubuntu's 1:1snap1 transitional package
 - name: Configure APT pinning for Mozilla Firefox
   become: true
   ansible.builtin.copy:
     dest: /etc/apt/preferences.d/mozilla-firefox
     content: |
-      Package: firefox*
-      Pin: release o=LP-PPA-mozillateam
-      Pin-Priority: 501
+      Package: *
+      Pin: origin packages.mozilla.org
+      Pin-Priority: 1000
+    mode: "0644"
 
 - name: Install Firefox from APT
   become: true
