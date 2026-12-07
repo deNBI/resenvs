@@ -116,7 +116,8 @@ build {
       "echo '--- Generating SBOM with syft ---'",
       "chmod +x /tmp/syft",
       # /snap is excluded: grype matches snap-internal packages against the host distro
-      "sudo /tmp/syft scan dir:/ --source-name '${local.report_name}' --select-catalogers -linux-kernel-cataloger --exclude './proc/**' --exclude './sys/**' --exclude './dev/**' --exclude './run/**' --exclude './tmp/**' --exclude './snap/**' -o syft-json=/tmp/${local.report_name}-sbom.json",
+      # pom cataloger is off: loose pom.xml files list build deps, not installed ones
+      "sudo /tmp/syft scan dir:/ --source-name '${local.report_name}' --select-catalogers -linux-kernel-cataloger,-java-pom-cataloger --exclude './proc/**' --exclude './sys/**' --exclude './dev/**' --exclude './run/**' --exclude './tmp/**' --exclude './snap/**' -o syft-json=/tmp/${local.report_name}-sbom.json",
       "sudo chown $(id -u):$(id -g) /tmp/${local.report_name}-sbom.json",
     ]
   }
