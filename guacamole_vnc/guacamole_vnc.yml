@@ -12,6 +12,10 @@
         name: python3-pip
         state: latest
 
+- name: Select Tomcat package (Jammy has no tomcat10)
+  ansible.builtin.set_fact:
+        guacamole_tomcat: "{{ 'tomcat9' if ansible_distribution_version is version('24.04', '<') else 'tomcat10' }}"
+
 - name: Install guacamole VNC role
   ansible.builtin.include_role:
         name: guacamole_vnc
@@ -37,7 +41,7 @@
 
 - name: Restart Tomcat
   ansible.builtin.systemd:
-        name: tomcat9
+        name: "{{ guacamole_tomcat }}"
         enabled: true
         state: restarted
 

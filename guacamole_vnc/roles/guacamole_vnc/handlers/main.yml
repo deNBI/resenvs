@@ -9,7 +9,7 @@
 
 - name: Restart Tomcat
   ansible.builtin.systemd:
-    name: tomcat9
+    name: "{{ guacamole_tomcat }}"
     state: restarted
     enabled: true
 

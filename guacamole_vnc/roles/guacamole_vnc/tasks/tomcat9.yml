@@ -1,0 +1,73 @@
+---
+# Jammy only ships tomcat9 9.0.58 without security fixes, so install it from Apache
+- name: Install Java for Tomcat 9
+  ansible.builtin.apt:
+    name: default-jre-headless
+    state: present
+
+- name: Create tomcat system user
+  ansible.builtin.user:
+    name: tomcat
+    system: true
+    shell: /usr/sbin/nologin
+    home: /opt/tomcat
+    create_home: false
+
+- name: Download Tomcat {{ tomcat9_release }}
+  ansible.builtin.get_url:
+    url: "{{ tomcat9_url }}/apache-tomcat-{{ tomcat9_release }}.tar.gz"
+    checksum: "sha512:{{ tomcat9_url }}/apache-tomcat-{{ tomcat9_release }}.tar.gz.sha512"
+    dest: /tmp/apache-tomcat-{{ tomcat9_release }}.tar.gz
+    mode: "0644"
+
+- name: Unpack Tomcat {{ tomcat9_release }}
+  ansible.builtin.unarchive:
+    remote_src: true
+    src: /tmp/apache-tomcat-{{ tomcat9_release }}.tar.gz
+    dest: /opt
+    owner: root
+    group: tomcat
+    creates: /opt/apache-tomcat-{{ tomcat9_release }}/bin/catalina.sh
+
+- name: Let tomcat group read the installation
+  ansible.builtin.file:
+    path: /opt/apache-tomcat-{{ tomcat9_release }}
+    recurse: true
+    mode: "u=rwX,g=rX,o="
+
+- name: Link /opt/tomcat to Tomcat {{ tomcat9_release }}
+  ansible.builtin.file:
+    state: link
+    src: /opt/apache-tomcat-{{ tomcat9_release }}
+    dest: /opt/tomcat
+
+- name: Remove bundled Tomcat web apps
+  ansible.builtin.file:
+    path: /opt/tomcat/webapps/{{ guacamole_vnc_tomcat_path }}
+    state: absent
+  loop: [ROOT, docs, examples, manager, host-manager]
+  loop_control:
+    loop_var: guacamole_vnc_tomcat_path
+
+- name: Give tomcat write access to its runtime directories
+  ansible.builtin.file:
+    path: /opt/tomcat/{{ guacamole_vnc_tomcat_path }}
+    state: directory
+    owner: tomcat
+    group: tomcat
+    mode: "0750"
+  loop: [logs, temp, work, webapps, conf/Catalina, conf/Catalina/localhost]
+  loop_control:
+    loop_var: guacamole_vnc_tomcat_path
+
+- name: Deploy tomcat9 systemd unit
+  ansible.builtin.template:
+    src: tomcat9.service.j2
+    dest: /etc/systemd/system/tomcat9.service
+    mode: "0644"
+
+- name: Enable tomcat9
+  ansible.builtin.systemd:
+    name: tomcat9
+    enabled: true
+    daemon_reload: true
