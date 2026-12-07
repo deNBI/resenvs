@@ -10,7 +10,21 @@
       "customType": "regex",
       "managerFilePatterns": [
         "/guacamole/roles/guacamole/vars/main\\.yml/",
-        "/guacamole/guacamole_metadata\\.yml/"
+        "/guacamole_vnc/roles/guacamole_vnc/vars/main\\.yml/"
+      ],
+      "matchStrings": [
+        "tomcat9_release: (?<currentValue>.*?)\\n"
+      ],
+      "depNameTemplate": "apache/tomcat",
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/guacamole/roles/guacamole/vars/main\\.yml/",
+        "/guacamole/guacamole_metadata\\.yml/",
+        "/guacamole_vnc/roles/guacamole_vnc/vars/main\\.yml/",
+        "/guacamole_vnc/guacamole_vnc_metadata\\.yml/"
       ],
       "matchStrings": [
         "guacamole_version: (?<currentValue>.*?)\\n",
@@ -95,6 +109,12 @@
     }
   ],
   "packageRules": [
+    {
+      "matchDepNames": [
+        "apache/tomcat"
+      ],
+      "allowedVersions": "<10"
+    },
     {
       "matchUpdateTypes": [
         "major",

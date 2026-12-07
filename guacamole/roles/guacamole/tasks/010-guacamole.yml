@@ -1,8 +1,4 @@
 ---
-- name: Add Jammy repository for ubuntu 24
-  ansible.builtin.apt_repository:
-    repo: "deb http://archive.ubuntu.com/ubuntu/ jammy main universe"
-    state: present
 - name: Install needed libraries and tools
   ansible.builtin.apt:
     update_cache: true
@@ -33,10 +29,19 @@
       - libssl-dev
       - libvorbis-dev
       - libwebp-dev
-      - tomcat9
-      - tomcat9-admin
-      - tomcat9-user
     state: present
+
+- name: Install Tomcat 10
+  ansible.builtin.apt:
+    name:
+      - tomcat10
+      - tomcat-jakartaee-migration
+    state: present
+  when: guacamole_tomcat == 'tomcat10'
+
+- name: Install Tomcat 9 from Apache
+  ansible.builtin.include_tasks: tomcat9.yml
+  when: guacamole_tomcat == 'tomcat9'
 
 - name: Download guacamole src
   ansible.builtin.get_url:
@@ -128,25 +133,43 @@
 
 - name: Stop Tomcat
   ansible.builtin.systemd:
-    name: tomcat9
+    name: "{{ guacamole_tomcat }}"
     state: stopped
 
 - name: Copy tomcat guacamole client
   ansible.builtin.copy:
     remote_src: true
     src: /usr/share/guacamole.war
-    dest: /var/lib/tomcat9/webapps/guacamole.war
+    dest: "{{ guacamole_tomcat_webapps }}/guacamole.war"
     mode: "0644"
     owner: tomcat
     group: tomcat
+  when: guacamole_tomcat == 'tomcat9'
   notify: Restart Tomcat
+
+# guacamole.war still uses javax.*, Tomcat 10 needs jakarta.*
+- name: Convert guacamole client to Jakarta EE for Tomcat 10
+  ansible.builtin.command:
+    cmd: javax2jakarta /usr/share/guacamole.war {{ guacamole_tomcat_webapps }}/guacamole.war
+    creates: "{{ guacamole_tomcat_webapps }}/guacamole.war"
+  when: guacamole_tomcat == 'tomcat10'
+  notify: Restart Tomcat
+
+- name: Set owner of converted guacamole client
+  ansible.builtin.file:
+    path: "{{ guacamole_tomcat_webapps }}/guacamole.war"
+    mode: "0644"
+    owner: tomcat
+    group: tomcat
+  when: guacamole_tomcat == 'tomcat10'
 
 - name: Link configuration directory to tomcat
   ansible.builtin.file:
     state: link
     src: /etc/guacamole
-    dest: /usr/share/tomcat9/.guacamole
+    dest: /usr/share/tomcat10/.guacamole
     mode: "0777"
+  when: guacamole_tomcat == 'tomcat10'
   notify: Reload systemd
 
 - name: Create systemd override directories
@@ -156,7 +179,7 @@
     mode: "0755"
   loop:
     - guacd
-    - tomcat9
+    - "{{ guacamole_tomcat }}"
     - xrdp
   loop_control:
     loop_var: guacamole_service
@@ -170,7 +193,7 @@
     mode: "0644"
   loop:
     - guacd
-    - tomcat9
+    - "{{ guacamole_tomcat }}"
     - xrdp
   loop_control:
     loop_var: guacamole_service  
