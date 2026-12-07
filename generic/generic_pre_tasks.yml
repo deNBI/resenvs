@@ -123,7 +123,9 @@
 - name: Install monitoring denbi telegraf
   become: true
   ansible.builtin.apt:
-    name: denbi-monitoring-conf
+    name:
+      - denbi-monitoring-conf
+      - telegraf
     state: latest
   environment:
     DEBIAN_FRONTEND: noninteractive
