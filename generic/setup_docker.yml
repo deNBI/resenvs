@@ -72,10 +72,28 @@
     append: true
     groups: docker
 - name: Restart Docker
-  ansible.builtin.systemd:
-    name: docker
-    state: restarted
-    daemon_reload: true
+  block:
+    - name: Restart Docker service
+      ansible.builtin.systemd:
+        name: docker
+        state: restarted
+        daemon_reload: true
+  rescue:
+    - name: Collect Docker logs
+      ansible.builtin.shell: |
+        systemctl status docker.service docker.socket containerd.service --no-pager || true
+        journalctl -u docker -u docker.socket -u containerd --no-pager -n 100 || true
+        cat /etc/docker/daemon.json || true
+      register: docker_logs
+      changed_when: false
+
+    - name: Show Docker logs
+      ansible.builtin.debug:
+        var: docker_logs.stdout_lines
+
+    - name: Fail after showing Docker logs
+      ansible.builtin.fail:
+        msg: Docker did not start, see the logs above
 
 - name: Ensure docker group exists
   ansible.builtin.group:
