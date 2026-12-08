@@ -91,6 +91,31 @@
   environment:
     DEBIAN_FRONTEND: noninteractive
 
+# snapd is not needed in SimpleVM images; users can reinstall it with apt
+- name: PRE_TASK Remove snapd and all snaps
+  become: true
+  ansible.builtin.apt:
+    name: snapd
+    state: absent
+    purge: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: PRE_TASK Remove leftover snap directories
+  become: true
+  ansible.builtin.file:
+    path: "{{ snap_dir }}"
+    state: absent
+  loop:
+    - /snap
+    - /var/snap
+    - /var/lib/snapd
+    - /var/cache/snapd
+    - /root/snap
+    - /home/ubuntu/snap
+  loop_control:
+    loop_var: snap_dir
+
 - name: PRE_TASK Remove unused packages
   become: true
   ansible.builtin.apt:

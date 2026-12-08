@@ -19,13 +19,6 @@
     name: xfce4*
     state: present
 
-- name: Remove snap Firefox
-  become: true
-  community.general.snap:
-    name: firefox
-    state: absent
-
-
 - name: Ensure software-properties-common is installed
   become: true
   ansible.builtin.apt:
