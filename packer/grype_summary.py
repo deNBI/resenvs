@@ -53,14 +53,21 @@ def num(x: float) -> str:
     return str(int(x)) if x == int(x) else str(x)
 
 
-def render(report: Path, max_rows: int) -> str:
+def render(report: Path, max_rows: int, max_tier: int) -> str:
     matches = json.loads(report.read_text()).get("matches") or []
     name = report.name.removesuffix("-grype.json")
     if not matches:
         return f"### ✅ Scan Summary for `{name}`\nNo vulnerabilities found.\n"
 
-    rows = sorted(matches, key=lambda m: tier(m["vulnerability"]))
-    overall = tier(rows[0]["vulnerability"])
+    ranked = sorted(matches, key=lambda m: tier(m["vulnerability"]))
+    overall = tier(ranked[0]["vulnerability"])
+    rows = [m for m in ranked if tier(m["vulnerability"]) <= max_tier]
+    hidden = len(ranked) - len(rows)
+    hidden_note = f"_{hidden} findings in tier {max_tier + 1}+ not listed, see the grype JSON in the artifact._"
+
+    if not rows:
+        return (f"<!-- scan-summary: {name} -->\n### ✅ Scan Summary for `{name}`\n"
+                f"**Overall Triage Tier: {TIER_NAMES[overall]}**\n\n{hidden_note}\n")
 
     lines = [
         f"<!-- scan-summary: {name} -->",
@@ -80,7 +87,9 @@ def render(report: Path, max_rows: int) -> str:
             f"| {'✅' if (v.get('fix') or {}).get('state') == 'fixed' else '❌'} | {reason(v)} |"
         )
     if len(rows) > max_rows:
-        lines.append(f"\n_{len(rows) - max_rows} more findings, see the grype JSON in the artifact._")
+        lines.append(f"\n_{len(rows) - max_rows} more tier 1-{max_tier} findings, see the grype JSON in the artifact._")
+    if hidden:
+        lines.append(f"\n{hidden_note}")
     return "\n".join(lines) + "\n"
 
 
@@ -88,6 +97,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("report_dir", type=Path)
     parser.add_argument("--max-rows", type=int, default=500)
+    parser.add_argument("--max-tier", type=int, default=2, help="only list findings up to this tier")
     args = parser.parse_args()
 
     reports = sorted(args.report_dir.glob("*-grype.json"))
@@ -95,7 +105,7 @@ def main() -> None:
         print("_No grype report found (image not rebuilt or scan skipped)._")
         return
     for report in reports:
-        print(render(report, args.max_rows))
+        print(render(report, args.max_rows, args.max_tier))
 
 
 if __name__ == "__main__":

@@ -114,6 +114,8 @@ build {
   provisioner "shell" {
     inline = [
       "echo '--- Generating SBOM with syft ---'",
+      # cached .deb files would be scanned too but are removed before the image is saved
+      "sudo apt-get clean",
       "chmod +x /tmp/syft",
       # /snap is excluded: grype matches snap-internal packages against the host distro
       # pom cataloger is off: loose pom.xml files list build deps, not installed ones

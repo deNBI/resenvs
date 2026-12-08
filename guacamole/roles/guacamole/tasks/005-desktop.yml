@@ -4,12 +4,13 @@
     upgrade: true
     update_cache: true
 
-# WebKitGTK is only pulled in by recommends (yelp, evolution-data-server) and carries a KEV CVE
-- name: Block WebKitGTK from being installed
+# only pulled in by recommends: WebKitGTK (yelp, evolution-data-server) has a KEV CVE,
+# ipp-usb (USB printers, useless on a VM) is an outdated Go binary
+- name: Block unneeded recommended packages
   ansible.builtin.copy:
-    dest: /etc/apt/preferences.d/no-webkitgtk
+    dest: /etc/apt/preferences.d/resenv-blocked-packages
     content: |
-      Package: libwebkit2gtk-4.1-0 libjavascriptcoregtk-4.1-0
+      Package: libwebkit2gtk-4.1-0 libjavascriptcoregtk-4.1-0 ipp-usb
       Pin: release *
       Pin-Priority: -1
     mode: "0644"
