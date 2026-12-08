@@ -24,6 +24,21 @@
     arch_mapping:
       x86_64: amd64
 
+- name: Gather installed packages
+  ansible.builtin.package_facts:
+
+# a still running docker.socket from docker.io breaks socket activation of docker-ce
+- name: Stop Ubuntu Docker units before switching packages
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: stopped
+  loop:
+    - docker.service
+    - docker.socket
+    - containerd.service
+  when: "'docker.io' in ansible_facts.packages"
+  tags: install
+
 # Ubuntu's docker.io ships older Go modules than Docker CE and conflicts with it
 - name: Remove Ubuntu Docker packages
   ansible.builtin.apt:
@@ -73,11 +88,21 @@
     groups: docker
 - name: Restart Docker
   block:
+    - name: Reset failed state of Docker units
+      ansible.builtin.command: systemctl reset-failed docker.service docker.socket
+      changed_when: false
+      failed_when: false
+
+    - name: Restart Docker socket
+      ansible.builtin.systemd:
+        name: docker.socket
+        state: restarted
+        daemon_reload: true
+
     - name: Restart Docker service
       ansible.builtin.systemd:
         name: docker
         state: restarted
-        daemon_reload: true
   rescue:
     - name: Collect Docker logs
       ansible.builtin.shell: |
