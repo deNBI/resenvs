@@ -4,6 +4,16 @@
     upgrade: true
     update_cache: true
 
+# WebKitGTK is only pulled in by recommends (yelp, evolution-data-server) and carries a KEV CVE
+- name: Block WebKitGTK from being installed
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/no-webkitgtk
+    content: |
+      Package: libwebkit2gtk-4.1-0 libjavascriptcoregtk-4.1-0
+      Pin: release *
+      Pin-Priority: -1
+    mode: "0644"
+
 - name: Install xfce4
   ansible.builtin.apt:
     name: xfce4*
