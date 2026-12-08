@@ -24,13 +24,29 @@
     arch_mapping:
       x86_64: amd64
 
+# Ubuntu's docker.io ships older Go modules than Docker CE and conflicts with it
+- name: Remove Ubuntu Docker packages
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - containerd
+      - runc
+      - docker-buildx
+      - docker-compose-v2
+    state: absent
+  tags: install
+
 - name: Install Docker
   apt:
     name:
-      - docker.io
-      - python3-docker
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
       - docker-compose-plugin
-    state: present
+      - python3-docker
+    state: latest
+    update_cache: true
   tags: install
 
 - name: Configure Docker
