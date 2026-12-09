@@ -3,7 +3,10 @@
   ansible.builtin.apt:
     update_cache: true
     upgrade: dist
-    cache_valid_time: 3600
+  register: docker_upgrade
+  until: docker_upgrade is succeeded
+  retries: 3
+  delay: 30
 
 - name: Add Docker's official GPG key
   ansible.builtin.apt_key:

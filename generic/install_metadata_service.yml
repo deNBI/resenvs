@@ -42,6 +42,10 @@
   ansible.builtin.apt:
     update_cache: true
     upgrade: dist
+  register: metadata_upgrade
+  until: metadata_upgrade is succeeded
+  retries: 3
+  delay: 30
 
 - name: Install SimpleVM Metadata Service
   ansible.builtin.apt:

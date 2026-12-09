@@ -76,20 +76,18 @@
   environment:
     DEBIAN_FRONTEND: noninteractive
 
-- name: PRE_TASK Update apt cache
-  become: true
-  ansible.builtin.apt:
-    update_cache: true
-    cache_valid_time: 3600
-  environment:
-    DEBIAN_FRONTEND: noninteractive
-
+# fresh index on every attempt: packages superseded since the last update return 404
 - name: PRE_TASK Upgrade packages
   become: true
   ansible.builtin.apt:
+    update_cache: true
     upgrade: dist
   environment:
     DEBIAN_FRONTEND: noninteractive
+  register: generic_upgrade
+  until: generic_upgrade is succeeded
+  retries: 3
+  delay: 30
 
 # snapd is not needed in SimpleVM images; users can reinstall it with apt
 - name: PRE_TASK Remove snapd and all snaps
