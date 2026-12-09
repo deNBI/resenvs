@@ -27,8 +27,14 @@
       register: github_hash
       changed_when: false
 
-    - name: Get md5 Hash from resenv folder
-      ansible.builtin.shell: set -o pipefail &&  find ../generic ../{{ resenv }} -type f -exec md5sum {} \; | md5sum
+    # build files are listed one by one: packer/ also holds generated files
+    - name: Get md5 Hash from resenv folder and build files
+      ansible.builtin.shell: >-
+        set -o pipefail &&
+        find ../generic ../{{ resenv }}
+        ../packer/resenv.pkr.hcl ../packer/packer_resenvs.yml ../packer/requirements.yml
+        ../packer/scan_tools.yml ../packer/update_resenvs_images.yml
+        -type f -print0 | sort -z | xargs -0 md5sum | md5sum
       register: md5_hash
       args:
         executable: /bin/bash

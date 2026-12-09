@@ -43,7 +43,8 @@
         "MINI_FORGE_RELEASE: (?<currentValue>.*?)\\n"
       ],
       "depNameTemplate": "conda-forge/miniforge",
-      "datasourceTemplate": "github-tags"
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<build>\\d+)$"
     },
     {
       "customType": "regex",
@@ -103,7 +104,7 @@
         "/jupyterlab/jupyterlab_env\\.yml/"
       ],
       "matchStrings": [
-        "# renovate datasource=conda\\sdepName=(?<depName>.*?)\\s+- [a-z0-9]+==\"?(?<currentValue>.*)\"?"
+        "# renovate datasource=conda depName=(?<depName>\\S+)\\s+- [a-z0-9_.-]+=(?<currentValue>\\S+)"
       ],
       "datasourceTemplate": "conda"
     }

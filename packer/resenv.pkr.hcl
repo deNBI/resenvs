@@ -117,9 +117,9 @@ build {
       # cached .deb files would be scanned too but are removed before the image is saved
       "sudo apt-get clean",
       "chmod +x /tmp/syft",
-      # /snap is excluded: grype matches snap-internal packages against the host distro
+      # /snap and container storage are excluded: grype matches their packages against the host distro
       # pom cataloger is off: loose pom.xml files list build deps, not installed ones
-      "sudo /tmp/syft scan dir:/ --source-name '${local.report_name}' --select-catalogers -linux-kernel-cataloger,-java-pom-cataloger --exclude './proc/**' --exclude './sys/**' --exclude './dev/**' --exclude './run/**' --exclude './tmp/**' --exclude './snap/**' -o syft-json=/tmp/${local.report_name}-sbom.json",
+      "sudo /tmp/syft scan dir:/ --source-name '${local.report_name}' --select-catalogers -linux-kernel-cataloger,-java-pom-cataloger --exclude './proc/**' --exclude './sys/**' --exclude './dev/**' --exclude './run/**' --exclude './tmp/**' --exclude './snap/**' --exclude './var/lib/docker/**' --exclude './var/lib/containerd/**' -o syft-json=/tmp/${local.report_name}-sbom.json",
       "sudo chown $(id -u):$(id -g) /tmp/${local.report_name}-sbom.json",
     ]
   }

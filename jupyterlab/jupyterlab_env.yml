@@ -4,12 +4,12 @@ channels:
   - bioconda
 dependencies:
   # renovate datasource=conda depName=conda-forge/notebook
-  - notebook=7.0.6
+  - notebook=7.6.6
   # renovate datasource=conda depName=conda-forge/ipykernel
-  - ipykernel=6.26.0
+  - ipykernel=7.4.0
   # renovate datasource=conda depName=conda-forge/widgetsnbextension
-  - widgetsnbextension=4.0.9
+  - widgetsnbextension=4.0.16
   # renovate datasource=conda depName=conda-forge/ipyparallel
-  - ipyparallel=8.6.1
+  - ipyparallel=9.2.0
   # renovate datasource=conda depName=conda-forge/jupyterlab
-  - jupyterlab=4.0.8
+  - jupyterlab=4.6.7

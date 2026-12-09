@@ -15,7 +15,7 @@
 
 - name: Select Tomcat package (Jammy has no tomcat10)
   ansible.builtin.set_fact:
-        guacamole_tomcat: "{{ 'tomcat9' if ansible_distribution_version is version('24.04', '<') else 'tomcat10' }}"
+        guacamole_tomcat: "{{ 'tomcat9' if ansible_facts['distribution_version'] is version('24.04', '<') else 'tomcat10' }}"
 
 - name: Install guacamole role
   ansible.builtin.include_role:

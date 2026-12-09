@@ -21,7 +21,7 @@
           - unzip
         state: present
         update_cache: yes
-      when: ansible_distribution_file_variety == 'Debian'
+      when: ansible_facts['distribution_file_variety'] == 'Debian'
 
     - name: Install build packages on RedHat/CentOS
       ansible.builtin.yum:
@@ -40,7 +40,7 @@
           - nss-devel
           - alsa-lib-devel
         state: present
-      when: ansible_distribution_file_variety == 'RedHat'
+      when: ansible_facts['distribution_file_variety'] == 'RedHat'
       
     - name: Set fact 'theia_ide_workspace' to '${HOME}'
       ansible.builtin.set_fact:
@@ -53,7 +53,7 @@
         npm install -g yarn
       args:
         executable: /bin/bash
-      when: ansible_distribution_file_variety == 'Debian'
+      when: ansible_facts['distribution_file_variety'] == 'Debian'
     
     - name: Install Node.js 24 on RedHat/CentOS
       ansible.builtin.shell: |
@@ -62,7 +62,7 @@
         npm install -g yarn
       args:
         executable: /bin/bash
-      when: ansible_distribution_file_variety == 'RedHat'
+      when: ansible_facts['distribution_file_variety'] == 'RedHat'
       
     - name: Create directories
       ansible.builtin.file:

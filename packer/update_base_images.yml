@@ -91,13 +91,13 @@
         image_virtual_size_gb: "{{ base_image_disk_gb | int }}"
       when: update and downloaded_filename is defined
 
-    - name: Remove existing image with same name (e.g. oversized one)
+    - name: Remove existing image with same name (e.g. oversized one)  # noqa: args[module]
       openstack.cloud.image:
         name: "{{ name }} de.NBI BUILD ({{ date_time }})"
         state: absent
       when: update and upload_filename is defined
 
-    - name: Upload image to Openstack
+    - name: Upload image to Openstack  # noqa: args[module]
       openstack.cloud.image:
         name: "{{ name }} de.NBI BUILD ({{ date_time }})"
         state: present

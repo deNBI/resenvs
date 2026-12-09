@@ -14,6 +14,7 @@ exclude_paths:
   - .github/
   - guacamole/roles/guacamole/tests/test.yml/
   - ./packer/requirements.yml
+  - emgb/docker-compose.override.yml # compose-only YAML tags
 
 # Enable checking of loop variable prefixes in roles
 loop_var_prefix: "{role}_"
@@ -44,6 +45,7 @@ skip_list:
 mock_roles:
   - autoscaling
 
+# mocked modules have no arg spec: tasks using them need `noqa: args[module]`
 mock_modules:
   - community.general.alternatives
   - openstack.cloud.image_info

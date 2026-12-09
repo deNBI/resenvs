@@ -80,6 +80,76 @@
     mode: "0644"
     force: true
 
+- name: Install jq for reading the SimpleVM metadata
+  become: true
+  ansible.builtin.apt:
+    name: jq
+    state: present
+
+# sets base_url once from location_url in /etc/simplevm/metadata.json, later changes are ignored
+- name: Install script that sets the JupyterLab base URL from the metadata
+  become: true
+  ansible.builtin.copy:
+    dest: /usr/local/bin/jupyterlab-base-url.sh
+    mode: "0755"
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+      METADATA=/etc/simplevm/metadata.json
+      DROPIN=/etc/systemd/system/jupyter-lab.service.d/base-url.conf
+
+      [ -s "$METADATA" ] || exit 0
+      url=$(jq -r '.location_url // empty' "$METADATA")
+      [ -n "$url" ] || exit 0
+      # the metadata server does not validate location_url
+      if [[ ! "$url" =~ ^[A-Za-z0-9._~/-]+$ ]]; then
+        echo "Ignoring invalid location_url: $url" >&2
+        exit 1
+      fi
+
+      mkdir -p "$(dirname "$DROPIN")"
+      printf '[Service]\nEnvironment=JUPYTERLAB_BASE_URL=%s\n' "$url" > "$DROPIN"
+      systemctl daemon-reload
+      systemctl restart jupyter-lab.service
+      echo "JupyterLab base URL set to $url"
+      systemctl disable --now jupyterlab-base-url.path
+      systemctl disable jupyterlab-base-url.service
+
+- name: Install systemd units that wait for the metadata
+  become: true
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ jupyterlab_unit.name }}"
+    content: "{{ jupyterlab_unit.content }}"
+    mode: "0644"
+  loop:
+    - name: jupyterlab-base-url.service
+      content: |
+        [Unit]
+        Description=Set JupyterLab base URL from SimpleVM metadata
+        After=jupyter-lab.service
+        ConditionPathExists=/etc/simplevm/metadata.json
+
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/local/bin/jupyterlab-base-url.sh
+
+        [Install]
+        WantedBy=multi-user.target
+    - name: jupyterlab-base-url.path
+      content: |
+        [Unit]
+        Description=Wait for SimpleVM metadata to set the JupyterLab base URL
+
+        [Path]
+        PathChanged=/etc/simplevm/metadata.json
+        Unit=jupyterlab-base-url.service
+
+        [Install]
+        WantedBy=multi-user.target
+  loop_control:
+    loop_var: jupyterlab_unit
+    label: "{{ jupyterlab_unit.name }}"
+
 - name: Reload systemd
   ansible.builtin.systemd:
     daemon_reload: true
@@ -89,3 +159,19 @@
     name: jupyter-lab
     state: restarted
     enabled: true
+
+# the .service also runs at boot in case metadata.json was written before the .path unit started
+- name: Enable base URL units
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ jupyterlab_unit }}"
+    enabled: true
+  loop: [jupyterlab-base-url.service, jupyterlab-base-url.path]
+  loop_control:
+    loop_var: jupyterlab_unit
+
+- name: Start watching the metadata
+  become: true
+  ansible.builtin.systemd:
+    name: jupyterlab-base-url.path
+    state: started

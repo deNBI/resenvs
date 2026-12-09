@@ -1,7 +1,40 @@
 ---
+# Ubuntu's nodejs (18, EOL) and git-lfs (built with an old Go) get no security rebuilds
+- name: Download APT repository keys for Node.js and git-lfs
+  become: true
+  ansible.builtin.get_url:
+    url: "{{ vscode_repo.key }}"
+    dest: "/etc/apt/keyrings/{{ vscode_repo.name }}.asc"
+    mode: "0644"
+  loop: "{{ vscode_apt_repos }}"
+  loop_control:
+    loop_var: vscode_repo
+  register: vscode_repo_keys
+  until: vscode_repo_keys is succeeded
+  retries: 5
+  delay: 10
+
+- name: Add APT repositories for Node.js and git-lfs in DEB822 format
+  become: true
+  ansible.builtin.copy:
+    dest: "/etc/apt/sources.list.d/{{ vscode_repo.name }}.sources"
+    content: |
+      Types: deb
+      URIs: {{ vscode_repo.uri }}
+      Suites: {{ vscode_repo.suite }}
+      Components: main
+      Signed-By: /etc/apt/keyrings/{{ vscode_repo.name }}.asc
+    mode: "0644"
+  loop: "{{ vscode_apt_repos }}"
+  loop_control:
+    loop_var: vscode_repo
+
 - name: Install required system packages
-  apt: name={{ item }} state=latest update_cache=yes
-  loop: ['graphviz', 'wget', 'git', 'git-lfs', 'nodejs']
+  become: true
+  ansible.builtin.apt:
+    name: ['graphviz', 'wget', 'git', 'git-lfs', 'nodejs']
+    state: latest
+    update_cache: true
 
 - name: Install CWLtool
   pip:
