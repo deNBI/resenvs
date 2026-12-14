@@ -9,4 +9,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Run ansible-lint
-        uses: ansible/ansible-lint@9df622993b27a804a4054658041a72a54dfccb43 # main
+        uses: ansible/ansible-lint@dc93e4556dbf0eb302af57d75d5e3cec48f2f556 # main
