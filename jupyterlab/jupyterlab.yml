@@ -31,7 +31,8 @@
   vars:
     conda_env_conda_dir: "{{jupyterlab_vars.CONDA_DIR}}"
     conda_env_name: "{{ jupyterlab_vars.ENV_NAME| quote }}"
-    conda_env_environment: "{{ jupyterlab_vars.conda_env_environment_yml}}"
+    # simplevm-client copies the files next to the playbook, packer/molecule run from packer/
+    conda_env_environment: "{{ lookup('ansible.builtin.first_found', [jupyterlab_vars.conda_env_environment_yml, '../jupyterlab/jupyterlab_env.yml']) }}"
     conda_env_activate_for_login_shell: true
 
   when: not jupyterlab_vars.create_only_backend
