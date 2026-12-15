@@ -211,7 +211,7 @@
         chosen_flavor: >-
           {{
             (flavor_info.flavors
-             | rejectattr('name', 'search', '(?i)(gpu|highmem)')
+             | rejectattr('name', 'search', 'gpu|highmem', ignorecase=true)
              | selectattr('disk', 'ge', [image_virtual_size_gb | int, base_image_disk_gb | int] | max)
              | selectattr('vcpus', 'ge', 2)
              | selectattr('ram', 'ge', 4096)
