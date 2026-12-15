@@ -1,0 +1,49 @@
+---
+# checks that the services of the resenv run and answer on their port
+- name: Verify research environment
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    resenv_name: "{{ lookup('env', 'MOLECULE_RESENV') | default('guacamole', true) }}"
+    tomcat: "{{ 'tomcat9' if ansible_facts['distribution_version'] is version('24.04', '<') else 'tomcat10' }}"
+    checks:
+      guacamole:
+        services: [guacd, xrdp, "{{ tomcat }}"]
+        urls: ["http://localhost:8080/guacamole/"]
+      guacamole_vnc:
+        services: [guacd, "{{ tomcat }}"]
+        urls: ["http://localhost:8080/guacamole/"]
+      rstudio:
+        services: [rstudio-server]
+        urls: ["http://localhost:8787/"]
+      vscode:
+        services: [vscode, docker]
+        urls: ["http://localhost:3000/"]
+      theiaide:
+        services: [theia]
+        urls: ["http://localhost:8080/"]
+      jupyterlab:
+        services: [jupyter-lab]
+        urls: ["http://localhost:8888/"]
+      pulsar:
+        services: [pulsar-resenv]
+        urls: ["http://localhost:8080/"]
+    resenv_checks: "{{ checks[resenv_name] | default({}) }}"
+  tasks:
+    - name: Check services are active
+      ansible.builtin.command: systemctl is-active {{ item }}
+      loop: "{{ resenv_checks.services | default([]) }}"
+      changed_when: false
+
+    # services may still be starting after converge
+    - name: Check web endpoints answer
+      ansible.builtin.uri:
+        url: "{{ item }}"
+        follow_redirects: none
+        status_code: [200, 301, 302, 303, 307, 308, 401]
+      loop: "{{ resenv_checks.urls | default([]) }}"
+      register: endpoint
+      until: endpoint is succeeded
+      retries: 30
+      delay: 10

@@ -1,0 +1,48 @@
+---
+# SBOM of the container, called with sbom_phase=before|after
+- name: Create SBOM
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    project_dir: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}"
+    # same tool versions as the packer build
+    scan_tools: "{{ (lookup('file', project_dir + '/packer/update_resenvs_images.yml') | from_yaml)[0].vars.scan_tools }}"
+    scan_tools_dir: "{{ project_dir }}/packer/.bin"
+    syft_version: "{{ (scan_tools | selectattr('name', '==', 'syft') | first).version }}"
+    report_dir: "{{ project_dir }}/molecule/reports"
+  tasks:
+    - name: Download scan tools
+      ansible.builtin.include_tasks:
+        file: "{{ project_dir }}/packer/scan_tools.yml"
+        apply:
+          delegate_to: localhost
+          become: false
+          run_once: true
+
+    - name: Copy syft into the container
+      ansible.builtin.copy:
+        src: "{{ scan_tools_dir }}/syft-{{ syft_version }}/syft"
+        dest: /tmp/syft
+        mode: "0755"
+
+    # packer cleans the apt cache before scanning too
+    - name: Clean apt cache
+      ansible.builtin.command: apt-get clean
+      changed_when: false
+
+    # keep in sync with the syft call in packer/resenv.pkr.hcl
+    - name: Scan filesystem
+      ansible.builtin.command: >-
+        /tmp/syft scan dir:/ --source-name {{ inventory_hostname }}
+        --select-catalogers -linux-kernel-cataloger,-java-pom-cataloger
+        --exclude './proc/**' --exclude './sys/**' --exclude './dev/**' --exclude './run/**'
+        --exclude './tmp/**' --exclude './snap/**' --exclude './var/lib/docker/**' --exclude './var/lib/containerd/**'
+        -q -o syft-json=/tmp/sbom-{{ sbom_phase }}.json
+      changed_when: false
+
+    - name: Fetch SBOM
+      ansible.builtin.fetch:
+        src: /tmp/sbom-{{ sbom_phase }}.json
+        dest: "{{ report_dir }}/{{ inventory_hostname }}.{{ sbom_phase }}.sbom.json"
+        flat: true

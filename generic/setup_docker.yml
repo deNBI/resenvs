@@ -58,6 +58,7 @@
       - docker-buildx
       - docker-compose-v2
     state: absent
+  register: docker_removed
   tags: install
 
 - name: Install Docker
@@ -71,6 +72,7 @@
       - python3-docker
     state: latest
     update_cache: true
+  register: docker_installed
   tags: install
 
 - name: Configure Docker
@@ -83,19 +85,32 @@
     owner: root
     group: root
     mode: "0o644"
+  register: docker_config
 
 - name: Create docker group and change GID
   group:
     name: docker
     gid: 1234
     state: present
+  register: docker_group
 
 - name: Append ubuntu user to group docker
   user:
     name: ubuntu
     append: true
     groups: docker
+- name: Check whether Docker is running
+  ansible.builtin.command: systemctl is-active docker.service
+  register: docker_active
+  changed_when: false
+  failed_when: false
+
+# only restart when something changed, keeps the playbook idempotent
 - name: Restart Docker
+  when: >-
+    docker_active.rc != 0
+    or [docker_removed, docker_installed, docker_config, docker_group]
+    | map('default', {}) | select('changed') | list | length > 0
   block:
     - name: Reset failed state of Docker units
       ansible.builtin.command: systemctl reset-failed docker.service docker.socket

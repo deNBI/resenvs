@@ -41,7 +41,14 @@ provisioner:
   options:
     extra-vars: resenv=${MOLECULE_RESENV:-guacamole} os_version=${MOLECULE_DISTRO:-24.04} location=molecule
   playbooks:
+    # base.yml + SBOM before, SBOM after converge; grype reports only what the resenv adds
+    prepare: prepare.yml
     converge: ../../packer/packer_resenvs.yml
+    verify: verify.yml
+    side_effect: ../scan/after.yml
+
+verifier:
+  name: ansible
 
 scenario:
   # playbooks are not idempotent (shell/command tasks), so no idempotence step
@@ -50,5 +57,8 @@ scenario:
     - destroy
     - syntax
     - create
+    - prepare
     - converge
+    - verify
+    - side_effect
     - destroy

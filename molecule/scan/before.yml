@@ -1,0 +1,5 @@
+---
+- name: SBOM before converge
+  ansible.builtin.import_playbook: sbom.yml
+  vars:
+    sbom_phase: before

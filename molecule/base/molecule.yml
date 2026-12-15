@@ -36,7 +36,10 @@ provisioner:
   options:
     extra-vars: location=molecule
   playbooks:
+    # SBOM before and after converge, grype reports only new vulnerabilities
+    prepare: ../scan/before.yml
     converge: ../../base/base.yml
+    side_effect: ../scan/after.yml
 
 scenario:
   test_sequence:
@@ -44,5 +47,7 @@ scenario:
     - destroy
     - syntax
     - create
+    - prepare
     - converge
+    - side_effect
     - destroy

@@ -24,6 +24,14 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       include: ${{ steps.matrix.outputs.include }}
+    env:
+      SCENARIO: ${{ matrix.scenario }}
+      MOLECULE_RESENV: ${{ matrix.target }}
+      MOLECULE_DISTRO: ${{ matrix.distro }}
+      # theiaide downloads plugins from GitHub, the token avoids rate limits
+      GITHUB_TOKEN: ${{ github.token }}
+      PY_COLORS: "1"
+      ANSIBLE_FORCE_COLOR: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -79,6 +87,14 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.matrix.outputs.include) }}
+    env:
+      SCENARIO: ${{ matrix.scenario }}
+      MOLECULE_RESENV: ${{ matrix.target }}
+      MOLECULE_DISTRO: ${{ matrix.distro }}
+      # theiaide downloads plugins from GitHub, the token avoids rate limits
+      GITHUB_TOKEN: ${{ github.token }}
+      PY_COLORS: "1"
+      ANSIBLE_FORCE_COLOR: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -91,12 +107,51 @@ jobs:
       - name: Install Molecule
         run: pip install -r molecule/requirements.txt
 
+      # grype only downloads a newer database when the cached one is outdated
+      - name: Cache grype database
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/grype/db
+          key: grype-db-${{ github.run_id }}
+          restore-keys: grype-db-
+
       - name: Run Molecule
+        run: molecule test -s "$SCENARIO" --destroy never
+
+      # second converge must not change anything; only warns, many tasks are shell/command
+      - name: Check idempotence (warning only)
         env:
-          MOLECULE_RESENV: ${{ matrix.target }}
-          MOLECULE_DISTRO: ${{ matrix.distro }}
-          # theiaide downloads plugins from GitHub, the token avoids rate limits
-          GITHUB_TOKEN: ${{ github.token }}
-          PY_COLORS: "1"
-          ANSIBLE_FORCE_COLOR: "1"
-        run: molecule test -s ${{ matrix.scenario }}
+          # plain output for grep
+          PY_COLORS: "0"
+          ANSIBLE_FORCE_COLOR: "0"
+        run: |
+          if molecule idempotence -s "$SCENARIO" > idempotence.log 2>&1; then
+            cat idempotence.log
+            exit 0
+          fi
+          cat idempotence.log
+          # molecule lists "* [host] => task" (host may be empty), twice
+          grep -E '^\* +(\[[^]]*\] )?=> ' idempotence.log | sed -E 's/^\* +(\[[^]]*\] )?=> //' | awk '!seen[$0]++' > changed.txt || true
+          echo "::warning title=Not idempotent (${{ matrix.target }} ${{ matrix.distro }})::$(paste -sd ';' changed.txt | sed 's/;/; /g')"
+          {
+            echo "### Not idempotent: ${{ matrix.target }} (Ubuntu ${{ matrix.distro }})"
+            sed 's/^/- /' changed.txt
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Destroy instances
+        if: always()
+        run: molecule destroy -s "$SCENARIO"
+
+      - name: Grype summary (new vulnerabilities only)
+        if: ${{ !cancelled() }}
+        uses: denbi/portal-github-actions/grype-summary@main
+        with:
+          reports: molecule/reports
+
+      - name: Upload SBOMs and grype reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: molecule-scan-${{ matrix.target }}-ubuntu${{ matrix.distro }}
+          path: molecule/reports/
+          if-no-files-found: ignore
