@@ -24,7 +24,8 @@
       - libssh2-1-dev
       - libvncserver-dev
       - libtelnet-dev
-      - freerdp2-dev
+      # freerdp2 was dropped in Ubuntu 26.04
+      - "{{ 'freerdp3-dev' if ansible_facts['distribution_major_version'] | int >= 26 else 'freerdp2-dev' }}"
       - libwebsockets-dev
       - libssl-dev
       - libvorbis-dev
