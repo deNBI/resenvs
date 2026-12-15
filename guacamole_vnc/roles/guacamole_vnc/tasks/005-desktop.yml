@@ -27,6 +27,12 @@
       - x11-xserver-utils
     state: present
     install_recommends: true
+    # fresh index on every attempt: security.ubuntu.com sometimes lags behind it (404)
+    update_cache: true
+  register: xfce_install
+  until: xfce_install is succeeded
+  retries: 3
+  delay: 30
 
 - name: Ensure software-properties-common is installed
   become: true
