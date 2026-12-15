@@ -37,7 +37,8 @@
   vars:
         conda_env_conda_dir: "{{conda_vars.CONDA_DIR}}"
         conda_env_name: "{{ conda_vars.ENV_NAME| quote }}"
-        conda_env_environment: conda_env.yml
+        # simplevm-client copies the files next to the playbook, packer/molecule run from packer/
+        conda_env_environment: "{{ lookup('ansible.builtin.first_found', ['conda_env.yml', '../conda/conda_env.yml']) }}"
         conda_env_activate_for_login_shell: true
 
 - name: Adjust miniforge folder rights
@@ -83,5 +84,5 @@
     conda install --yes {{item.key}}={{item.value.version}}
   args:
         executable: /bin/bash
-  loop: "{{ q('dict', conda_vars.packages) }}"
+  loop: "{{ q('dict', conda_vars.packages | default({}, true)) }}"
   when: added_packages.stdout.find(item.key) == -1
