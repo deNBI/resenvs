@@ -13,6 +13,42 @@ part="${work}/root.img"
 pt="${work}/table.dump"
 trap 'rm -rf "$work"' EXIT
 
+# e2fsprogs < 1.47 can't handle newer ext4 features (e.g. orphan_file in Ubuntu 26.04)
+# order: host tools -> cached source build -> docker
+e2fs_version="${E2FS_VERSION:-1.47.2}"
+e2fs_cache="${XDG_CACHE_HOME:-$HOME/.cache}/e2fsprogs-${e2fs_version}"
+
+e2fs_ok() { "$1" -V 2>&1 | awk 'NR==1 { split($2, v, "."); exit !(v[1] > 1 || v[2] >= 47) }'; }
+
+build_e2fs() {
+  [ -x "$e2fs_cache/e2fsck" ] && e2fs_ok "$e2fs_cache/e2fsck" && return 0
+  local s="${work}/e2fsprogs"
+  echo "building e2fsprogs ${e2fs_version} into ${e2fs_cache}" >&2
+  mkdir -p "$s" \
+    && curl -fsSL "https://mirrors.edge.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v${e2fs_version}/e2fsprogs-${e2fs_version}.tar.xz" \
+      | tar -xJ -C "$s" --strip-components=1 \
+    && (cd "$s" && ./configure --quiet && make -s -j"$(nproc)" subs && make -s -j"$(nproc)" libs && make -s -j"$(nproc)" progs) >&2 \
+    && e2fs_ok "$s/e2fsck/e2fsck" \
+    && mkdir -p "${e2fs_cache}.tmp" \
+    && cp "$s/e2fsck/e2fsck" "$s/resize/resize2fs" "${e2fs_cache}.tmp/" \
+    && rm -rf "$e2fs_cache" && mv "${e2fs_cache}.tmp" "$e2fs_cache"
+}
+
+e2_mode=""
+e2() {
+  if [ -z "$e2_mode" ]; then
+    if e2fs_ok e2fsck; then e2_mode=host
+    elif build_e2fs; then e2_mode=built
+    else echo "e2fsprogs build failed, falling back to docker" >&2; e2_mode=docker
+    fi
+  fi
+  case "$e2_mode" in
+    host) "$@" ;;
+    built) "$e2fs_cache/$1" "${@:2}" ;;
+    docker) docker run --rm -v "$work:$work" "${E2FS_IMAGE:-debian:trixie-slim}" "$@" ;;
+  esac
+}
+
 qemu-img convert -O raw "$src" "$raw"
 
 # root = partition with the highest end; all others must lie before it
@@ -35,8 +71,8 @@ if [ "$size" -gt "$new_size" ]; then
   dd if="$raw" of="$part" bs=4M iflag=skip_bytes,count_bytes skip="$start" count="$size" conv=sparse status=none
   fstype=$(blkid -p -o value -s TYPE "$part" || true)
   case "$fstype" in ext2|ext3|ext4) ;; *) echo "unsupported root fs: '${fstype}'" >&2; exit 1 ;; esac
-  e2fsck -f -y "$part" >&2 || [ $? -le 1 ]
-  resize2fs "$part" "$(( new_size / 1024 ))K" >&2
+  e2 e2fsck -f -y "$part" >&2 || [ $? -le 1 ]
+  e2 resize2fs "$part" "$(( new_size / 1024 ))K" >&2
 
   sfdisk -d "$raw" \
     | grep -v -e '^last-lba:' -e '^first-lba:' \

@@ -1,13 +1,4 @@
 ---
-- name: Update and upgrade all packages
-  ansible.builtin.apt:
-    update_cache: true
-    upgrade: dist
-  register: docker_upgrade
-  until: docker_upgrade is succeeded
-  retries: 3
-  delay: 30
-
 - name: Add Docker's official GPG key
   ansible.builtin.apt_key:
     url: https://download.docker.com/linux/ubuntu/gpg

@@ -76,18 +76,38 @@
   environment:
     DEBIAN_FRONTEND: noninteractive
 
-# fresh index on every attempt: packages superseded since the last update return 404
 - name: PRE_TASK Upgrade packages
   become: true
-  ansible.builtin.apt:
-    update_cache: true
-    upgrade: dist
   environment:
     DEBIAN_FRONTEND: noninteractive
-  register: generic_upgrade
-  until: generic_upgrade is succeeded
-  retries: 3
-  delay: 30
+  block:
+    # fresh index on every attempt: packages superseded since the last update return 404
+    - name: PRE_TASK Upgrade packages
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: dist
+      register: generic_upgrade
+      until: generic_upgrade is succeeded
+      retries: 3
+      delay: 30
+  rescue:
+    # some security.ubuntu.com servers lag behind the index; skip their 404 packages,
+    # unattended-upgrades installs them later
+    - name: PRE_TASK Upgrade packages, skipping unavailable ones
+      ansible.builtin.command: apt-get -y --fix-missing dist-upgrade
+      register: generic_upgrade_fix_missing
+      changed_when: true
+      failed_when: >-
+        generic_upgrade_fix_missing.rc != 0 and
+        (generic_upgrade_fix_missing.stderr_lines
+         | select('match', '^E: ')
+         | reject('search', '404\\s+Not Found')
+         | list | length > 0)
+
+    - name: PRE_TASK Show packages that could not be downloaded
+      ansible.builtin.debug:
+        msg: "{{ generic_upgrade_fix_missing.stderr_lines | select('search', '404\\s+Not Found') | list }}"
+      when: generic_upgrade_fix_missing.rc != 0
 
 # snapd is not needed in SimpleVM images; users can reinstall it with apt
 - name: PRE_TASK Remove snapd and all snaps
