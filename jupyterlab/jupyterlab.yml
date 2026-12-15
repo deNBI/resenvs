@@ -4,6 +4,8 @@
     name: geerlingguy.swap
   vars:
     swap_file_size_mb: "2024"
+  # swapon does not work inside the Molecule container
+  tags: molecule-notest
 
 - name: Download Miniforge
   ansible.builtin.get_url:

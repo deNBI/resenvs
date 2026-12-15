@@ -79,6 +79,8 @@
     LDFLAGS: "-lrt"
     # upstream builds with -Werror; newer glibc/OpenSSL warnings (e.g. _XOPEN_SOURCE redefined on 26.04) must not abort
     CFLAGS: "-g -O2 -Wno-error"
+    # configure checks FreeRDP with -Werror; FreeRDP >= 3.33 headers warn about their own deprecations
+    CPPFLAGS: "-Wno-error=deprecated-declarations"
 
 - name: Compile guacamole
   community.general.make:

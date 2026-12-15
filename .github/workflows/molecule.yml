@@ -1,0 +1,100 @@
+name: Molecule
+
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: "Comma-separated targets (base, guacamole, ...) or 'all'"
+        default: all
+      distros:
+        description: "Comma-separated Ubuntu versions"
+        default: "22.04,24.04,26.04"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: molecule-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.matrix.outputs.include }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Select targets
+        id: matrix
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          IN_TARGETS: ${{ inputs.targets }}
+          IN_DISTROS: ${{ inputs.distros }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, subprocess
+          from pathlib import Path
+
+          # a resenv is a folder with <name>/<name>.yml and <name>/<name>_vars_file.yml
+          resenvs = sorted(p.name for p in Path(".").iterdir()
+                           if (p / f"{p.name}.yml").is_file() and (p / f"{p.name}_vars_file.yml").is_file())
+          everything = ["base"] + resenvs
+          shared = ("generic/", "base/", "packer/packer_resenvs.yml", "packer/requirements.yml",
+                    "molecule/", ".github/workflows/molecule.yml")
+
+          if os.environ["EVENT"] == "workflow_dispatch":
+              wanted = [t.strip() for t in os.environ["IN_TARGETS"].split(",") if t.strip()]
+              targets = everything if "all" in wanted else [t for t in everything if t in wanted]
+              distros = [d.strip() for d in os.environ["IN_DISTROS"].split(",") if d.strip()]
+          else:
+              changed = subprocess.check_output(
+                  ["git", "diff", "--name-only", f"origin/{os.environ['BASE_REF']}...HEAD"], text=True).split()
+              print("changed files:", *changed, sep="\n  ")
+              if any(f.startswith(shared) for f in changed):
+                  targets = everything
+              else:
+                  targets = [r for r in resenvs if any(f.startswith(f"{r}/") for f in changed)]
+              distros = ["22.04", "24.04", "26.04"]
+
+          include = [{"target": t, "scenario": "base" if t == "base" else "resenv", "distro": d}
+                     for t in targets for d in distros]
+          print("matrix:", json.dumps(include, indent=1))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"include={json.dumps(include)}\n")
+          EOF
+
+  molecule:
+    needs: matrix
+    if: needs.matrix.outputs.include != '[]'
+    name: ${{ matrix.target }} (Ubuntu ${{ matrix.distro }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.matrix.outputs.include) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: molecule/requirements.txt
+
+      - name: Install Molecule
+        run: pip install -r molecule/requirements.txt
+
+      - name: Run Molecule
+        env:
+          MOLECULE_RESENV: ${{ matrix.target }}
+          MOLECULE_DISTRO: ${{ matrix.distro }}
+          PY_COLORS: "1"
+          ANSIBLE_FORCE_COLOR: "1"
+        run: molecule test -s ${{ matrix.scenario }}

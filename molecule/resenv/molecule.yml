@@ -1,0 +1,52 @@
+---
+# runs packer/packer_resenvs.yml like the image build does
+# MOLECULE_RESENV=guacamole MOLECULE_DISTRO=26.04 molecule test -s resenv
+dependency:
+  name: galaxy
+  options:
+    role-file: ${MOLECULE_PROJECT_DIRECTORY}/packer/requirements.yml
+    requirements-file: ${MOLECULE_PROJECT_DIRECTORY}/packer/requirements.yml
+
+driver:
+  name: docker
+
+platforms:
+  - name: ${MOLECULE_RESENV:-guacamole}-${MOLECULE_DISTRO:-24.04}
+    image: ubuntu:${MOLECULE_DISTRO:-24.04}
+    dockerfile: ../Dockerfile.j2
+    pre_build_image: false
+    privileged: true
+    cgroupns_mode: host
+    command: /sbin/init
+    tmpfs:
+      - /run
+      - /run/lock
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      # own volume, overlay on overlay breaks Docker inside the container
+      - /var/lib/docker
+
+provisioner:
+  name: ansible
+  inventory:
+    group_vars:
+      all:
+        # packer connects as ubuntu too
+        ansible_user: ubuntu
+  env:
+    # galaxy installs into ~/.ansible/roles, which this override would otherwise drop
+    ANSIBLE_ROLES_PATH: ~/.ansible/roles:${MOLECULE_PROJECT_DIRECTORY}/guacamole/roles:${MOLECULE_PROJECT_DIRECTORY}/guacamole_vnc/roles
+  options:
+    extra-vars: resenv=${MOLECULE_RESENV:-guacamole} os_version=${MOLECULE_DISTRO:-24.04} location=molecule
+  playbooks:
+    converge: ../../packer/packer_resenvs.yml
+
+scenario:
+  # playbooks are not idempotent (shell/command tasks), so no idempotence step
+  test_sequence:
+    - dependency
+    - destroy
+    - syntax
+    - create
+    - converge
+    - destroy
