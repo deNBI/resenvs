@@ -14,7 +14,8 @@ RUN apt-get update \
 RUN (id ubuntu >/dev/null 2>&1 || useradd -m -s /bin/bash -u 1000 ubuntu) \
     && echo 'ubuntu ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-ubuntu \
     && chmod 0440 /etc/sudoers.d/90-ubuntu \
-    && install -d -m 0700 -o ubuntu -g ubuntu /home/ubuntu/.ssh
+    && install -d -m 0700 -o ubuntu -g ubuntu /home/ubuntu/.ssh \
+    && install -d -m 0700 /root/.ssh
 
 STOPSIGNAL SIGRTMIN+3
 CMD ["/sbin/init"]

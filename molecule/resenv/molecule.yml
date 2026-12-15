@@ -33,6 +33,8 @@ provisioner:
       all:
         # packer connects as ubuntu too
         ansible_user: ubuntu
+        # packer passes it as extra-var; read from env so it never shows up in a command line
+        github_token: "{{ lookup('env', 'GITHUB_TOKEN') }}"
   env:
     # galaxy installs into ~/.ansible/roles, which this override would otherwise drop
     ANSIBLE_ROLES_PATH: ~/.ansible/roles:${MOLECULE_PROJECT_DIRECTORY}/guacamole/roles:${MOLECULE_PROJECT_DIRECTORY}/guacamole_vnc/roles

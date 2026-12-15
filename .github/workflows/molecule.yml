@@ -95,6 +95,8 @@ jobs:
         env:
           MOLECULE_RESENV: ${{ matrix.target }}
           MOLECULE_DISTRO: ${{ matrix.distro }}
+          # theiaide downloads plugins from GitHub, the token avoids rate limits
+          GITHUB_TOKEN: ${{ github.token }}
           PY_COLORS: "1"
           ANSIBLE_FORCE_COLOR: "1"
         run: molecule test -s ${{ matrix.scenario }}
