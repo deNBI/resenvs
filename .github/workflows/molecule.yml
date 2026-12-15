@@ -1,0 +1,20 @@
+name: Molecule
+
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: "Comma-separated targets (base, guacamole, ...) or 'all'"
+        default: all
+      distros:
+        description: "Comma-separated Ubuntu versions"
+        default: "22.04,24.04,26.04"
+
+permissions:
+  contents: read
+
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Placeholder, run this workflow on a branch that contains the real one"
