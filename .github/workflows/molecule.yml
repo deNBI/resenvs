@@ -53,8 +53,9 @@ jobs:
           resenvs = sorted(p.name for p in Path(".").iterdir()
                            if (p / f"{p.name}.yml").is_file() and (p / f"{p.name}_vars_file.yml").is_file())
           everything = ["base"] + resenvs
-          shared = ("generic/", "base/", "packer/packer_resenvs.yml", "packer/requirements.yml",
-                    "molecule/", ".github/workflows/molecule.yml")
+          # used by every image build; changes to molecule/ or this workflow trigger nothing,
+          # run them via workflow_dispatch
+          shared = ("generic/", "base/", "packer/packer_resenvs.yml", "packer/requirements.yml")
 
           if os.environ["EVENT"] == "workflow_dispatch":
               wanted = [t.strip() for t in os.environ["IN_TARGETS"].split(",") if t.strip()]
