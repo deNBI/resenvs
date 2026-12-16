@@ -2,7 +2,7 @@ name: Molecule
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master,dev]
   workflow_dispatch:
     inputs:
       targets:
