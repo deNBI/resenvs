@@ -30,9 +30,9 @@
 - name: Run prepare-import.sh script
   ansible.builtin.command:
     cmd: ./prepare-import.sh
-    timeout: 900
   args:
     chdir: "{{ emgb_vars.repo_path }}"
+  timeout: 900
 
 - name: Copy docker-compose.override
   ansible.builtin.copy:
@@ -42,6 +42,6 @@
 - name: Run docker-compose EMGB
   ansible.builtin.command:
     cmd: docker compose up -d
-    timeout: 900
   args:
     chdir: "{{ emgb_vars.repo_path }}"
+  timeout: 900
