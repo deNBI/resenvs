@@ -1,2 +1,5 @@
 /plans
 .idea
+packer/reports/
+packer/.bin/
+molecule/reports/

@@ -1,0 +1,17 @@
+[Unit]
+Description=Apache Tomcat {{ tomcat9_release }}
+After=network.target
+
+[Service]
+Type=simple
+User=tomcat
+Group=tomcat
+Environment=JAVA_HOME=/usr/lib/jvm/default-java
+Environment=CATALINA_HOME=/opt/tomcat
+Environment=CATALINA_BASE=/opt/tomcat
+Environment=GUACAMOLE_HOME=/etc/guacamole
+ExecStart=/opt/tomcat/bin/catalina.sh run
+SuccessExitStatus=143
+
+[Install]
+WantedBy=multi-user.target
