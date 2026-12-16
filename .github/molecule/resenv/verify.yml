@@ -1,48 +1,70 @@
 ---
-# checks that the services of the resenv run and answer on their port
+# checks that the services of the resenv run, start at boot and answer on the port from its metadata
 - name: Verify research environment
   hosts: all
   become: true
   gather_facts: true
   vars:
+    project_dir: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}"
     resenv_name: "{{ lookup('env', 'MOLECULE_RESENV') | default('guacamole', true) }}"
     tomcat: "{{ 'tomcat9' if ansible_facts['distribution_version'] is version('24.04', '<') else 'tomcat10' }}"
+    # services: active and enabled, boot_units: only enabled (they run at boot or on metadata)
     checks:
+      conda: {}
+      webservice: {}
+      emgb:
+        services: [docker]
+        path: /
       guacamole:
         services: [guacd, xrdp, "{{ tomcat }}"]
-        urls: ["http://localhost:8080/guacamole/"]
+        path: /guacamole/
       guacamole_vnc:
         services: [guacd, "{{ tomcat }}"]
-        urls: ["http://localhost:8080/guacamole/"]
+        boot_units: [vncserver@ubuntu.service]
+        path: /guacamole/
       rstudio:
         services: [rstudio-server]
-        urls: ["http://localhost:8787/"]
+        path: /
       vscode:
         services: [vscode, docker]
-        urls: ["http://localhost:3000/"]
+        path: /
       theiaide:
         services: [theia]
-        urls: ["http://localhost:8080/"]
+        path: /
       jupyterlab:
         services: [jupyter-lab]
-        urls: ["http://localhost:8888/"]
+        boot_units: [jupyterlab-base-url.service, jupyterlab-base-url.path]
+        path: /
       pulsar:
         services: [pulsar-resenv]
-        urls: ["http://localhost:8080/"]
-    resenv_checks: "{{ checks[resenv_name] | default({}) }}"
+        path: /
+    resenv_checks: "{{ checks[resenv_name] }}"
+    metadata: "{{ lookup('file', project_dir ~ '/' ~ resenv_name ~ '/' ~ resenv_name ~ '_metadata.yml') | from_yaml }}"
+    # the port is reached from outside the VM, so not via localhost
+    host: "{{ ansible_facts['default_ipv4']['address'] | default('127.0.0.1') }}"
   tasks:
+    - name: Fail for resenvs without checks
+      ansible.builtin.assert:
+        that: resenv_name in checks
+        fail_msg: "no checks for {{ resenv_name }}, add it to .github/molecule/resenv/verify.yml"
+
     - name: Check services are active
       ansible.builtin.command: systemctl is-active {{ item }}
       loop: "{{ resenv_checks.services | default([]) }}"
       changed_when: false
 
+    - name: Check services and boot units are enabled
+      ansible.builtin.command: systemctl is-enabled {{ item }}
+      loop: "{{ (resenv_checks.services | default([])) + (resenv_checks.boot_units | default([])) }}"
+      changed_when: false
+
     # services may still be starting after converge
-    - name: Check web endpoints answer
+    - name: Check web endpoint answers on the metadata port
       ansible.builtin.uri:
-        url: "{{ item }}"
+        url: "http://{{ host }}:{{ metadata.port }}{{ resenv_checks.path }}"
         follow_redirects: none
         status_code: [200, 301, 302, 303, 307, 308, 401]
-      loop: "{{ resenv_checks.urls | default([]) }}"
+      when: resenv_checks.path is defined
       register: endpoint
       until: endpoint is succeeded
       retries: 30
