@@ -156,3 +156,18 @@ jobs:
           name: molecule-scan-${{ matrix.target }}-ubuntu${{ matrix.distro }}
           path: molecule/reports/
           if-no-files-found: ignore
+
+  # single required status check: green when all tests passed or nothing had to be tested
+  result:
+    name: Molecule result
+    needs: [matrix, molecule]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        env:
+          MATRIX: ${{ needs.matrix.result }}
+          MOLECULE: ${{ needs.molecule.result }}
+        run: |
+          echo "matrix: $MATRIX, molecule: $MOLECULE"
+          [ "$MATRIX" = success ] && [[ "$MOLECULE" =~ ^(success|skipped)$ ]]
