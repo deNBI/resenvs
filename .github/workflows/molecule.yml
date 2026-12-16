@@ -145,7 +145,7 @@ jobs:
 
       - name: Grype summary (new vulnerabilities only)
         if: ${{ !cancelled() }}
-        uses: denbi/portal-github-actions/grype-summary@main
+        uses: denbi/portal-github-actions/grype-summary@ab46f3a5925b181c1a2e10db126b40b66c77821b # main
         with:
           reports: molecule/reports
 
