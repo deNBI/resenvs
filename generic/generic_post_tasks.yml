@@ -6,6 +6,8 @@
     regexp: '^APT::Periodic::Unattended-Upgrade'
     line: 'APT::Periodic::Unattended-Upgrade "1";'
     create: true
+  # pre/post tasks toggle the same state on every run
+  tags: molecule-idempotence-notest
 
 - name: POST_TASK Unmask apt background timers
   become: true
@@ -16,6 +18,7 @@
     - apt-daily.timer
     - apt-daily-upgrade.timer
   failed_when: false
+  tags: molecule-idempotence-notest
 
 - name: POST_TASK Enable apt background timers
   become: true
@@ -26,17 +29,16 @@
     - apt-daily.timer
     - apt-daily-upgrade.timer
   failed_when: false
+  tags: molecule-idempotence-notest
 
-- name: POST_TASK Start apt background services
+# apt-daily(-upgrade).service are started by their timers; starting them here runs apt during image cleanup
+- name: POST_TASK Start unattended upgrades service
   become: true
   ansible.builtin.systemd:
-    name: "{{ item }}"
+    name: unattended-upgrades.service
     state: started
-  loop:
-    - unattended-upgrades.service
-    - apt-daily.service
-    - apt-daily-upgrade.service
   failed_when: false
+  tags: molecule-idempotence-notest
 
 - name: POST_TASK Disable fail2ban if present
   become: true
@@ -50,5 +52,5 @@
   become: true
   ansible.builtin.copy:
     content: ""
-    dest: "{{ ansible_user_dir }}/.ssh/authorized_keys"
+    dest: "{{ ansible_facts['user_dir'] }}/.ssh/authorized_keys"
     mode: '0600'

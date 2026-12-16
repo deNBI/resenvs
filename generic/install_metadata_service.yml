@@ -1,7 +1,7 @@
 ---
 - name: Remove legacy apt.bi.denbi.de list file
   ansible.builtin.file:
-    path: "/etc/apt/sources.list.d/apt_bi_denbi_de_repos_apt_{{ ansible_distribution_release | lower }}.list"
+    path: "/etc/apt/sources.list.d/apt_bi_denbi_de_repos_apt_{{ ansible_facts['distribution_release'] | lower }}.list"
     state: absent
 
 - name: Check if bidenbide.sources already exists
@@ -31,19 +31,16 @@
       Components: main
       X-Repolib-Name: bidenbide
       Signed-By: /etc/apt/keyrings/bidenbide.asc
-      Suites: {{ ansible_distribution_release | lower }}
+      Suites: {{ ansible_facts['distribution_release'] | lower }}
       Types: deb
-      URIs: https://apt.bi.denbi.de/repos/apt/{{ ansible_distribution_release | lower }}
+      URIs: https://apt.bi.denbi.de/repos/apt/{{ ansible_facts['distribution_release'] | lower }}
     mode: '0644'
   when: not bidenbide_sources.stat.exists
 
 
-- name: Update and upgrade all packages to the latest version
-  ansible.builtin.apt:
-    update_cache: true
-    upgrade: dist
-
+# the system upgrade runs in generic_pre_tasks.yml, this only covers the new repo
 - name: Install SimpleVM Metadata Service
   ansible.builtin.apt:
     name: "simplevm-metadata-service"
-    state: present
+    state: latest
+    update_cache: true

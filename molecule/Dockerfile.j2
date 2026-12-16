@@ -1,0 +1,21 @@
+# systemd container that mimics the parts of the Ubuntu cloud image the playbooks rely on
+FROM {{ item.image }}
+
+ENV container=docker DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        systemd systemd-sysv dbus sudo python3 python3-apt \
+        ca-certificates curl wget gnupg lsb-release iproute2 \
+        git unzip xz-utils cron locales tzdata openssh-server \
+    && rm -rf /var/lib/apt/lists/*
+
+# 24.04+ images ship the ubuntu user, 22.04 does not
+RUN (id ubuntu >/dev/null 2>&1 || useradd -m -s /bin/bash -u 1000 ubuntu) \
+    && echo 'ubuntu ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-ubuntu \
+    && chmod 0440 /etc/sudoers.d/90-ubuntu \
+    && install -d -m 0700 -o ubuntu -g ubuntu /home/ubuntu/.ssh \
+    && install -d -m 0700 /root/.ssh
+
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]

@@ -20,12 +20,53 @@
     state: present
   when: not rstudio_vars.create_only_backend
 
+# the role adds CRAN via apt_key, which is gone in Ubuntu 26.04
+- name: Download CRAN repository key
+  become: true
+  ansible.builtin.get_url:
+    url: https://cloud.r-project.org/bin/linux/ubuntu/marutter_pubkey.asc
+    dest: /etc/apt/keyrings/cran-r.asc
+    mode: "0644"
+  when: not rstudio_vars.create_only_backend
+
+- name: Add CRAN repository in DEB822 format
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/cran-r.sources
+    content: |
+      Types: deb
+      URIs: https://cloud.r-project.org/bin/linux/ubuntu
+      Suites: {{ ansible_facts['distribution_release'] }}-cran40/
+      Signed-By: /etc/apt/keyrings/cran-r.asc
+    mode: "0644"
+  when: not rstudio_vars.create_only_backend
+
+# role uses cache_valid_time and would miss the new repo
+- name: Update package index with CRAN repository
+  become: true
+  ansible.builtin.apt:
+    update_cache: true
+  when: not rstudio_vars.create_only_backend
+
 - name: Install R role
   include_role:
     name: oefenweb.latest_r
+    tasks_from: "{{ r_tasks }}"
   vars:
     r_packages:
       - name: remotes
+  loop: [install, packages]
+  loop_control:
+    loop_var: r_tasks
+  when: not rstudio_vars.create_only_backend
+
+# Posit only builds for jammy, the role falls back to a missing bionic deb on 26.04
+- name: Set rstudio-server download URL
+  ansible.builtin.set_fact:
+    rstudio_server_download_url: >-
+      {%- set arch = {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['machine']] -%}
+      {%- set ver = rstudio_vars.RSTUDIO_VERSION | replace('v', '') | replace('+', '-') -%}
+      https://download2.rstudio.org/server/jammy/{{ arch }}/rstudio-server-{{ ver }}-{{ arch }}.deb
   when: not rstudio_vars.create_only_backend
 
 - name: Install rstudio-server role
