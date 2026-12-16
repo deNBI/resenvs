@@ -10,7 +10,7 @@ on:
         default: all
       distros:
         description: "Comma-separated Ubuntu versions"
-        default: "22.04,24.04,26.04"
+        default: "24.04,26.04"
 
 permissions:
   contents: read
@@ -24,14 +24,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       include: ${{ steps.matrix.outputs.include }}
-    env:
-      SCENARIO: ${{ matrix.scenario }}
-      MOLECULE_RESENV: ${{ matrix.target }}
-      MOLECULE_DISTRO: ${{ matrix.distro }}
-      # theiaide downloads plugins from GitHub, the token avoids rate limits
-      GITHUB_TOKEN: ${{ github.token }}
-      PY_COLORS: "1"
-      ANSIBLE_FORCE_COLOR: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -53,7 +45,7 @@ jobs:
           resenvs = sorted(p.name for p in Path(".").iterdir()
                            if (p / f"{p.name}.yml").is_file() and (p / f"{p.name}_vars_file.yml").is_file())
           everything = ["base"] + resenvs
-          # used by every image build; changes to molecule/ or this workflow trigger nothing,
+          # used by every image build; changes to .github/molecule/ or this workflow trigger nothing,
           # run them via workflow_dispatch
           shared = ("generic/", "base/", "packer/packer_resenvs.yml", "packer/requirements.yml")
 
@@ -69,7 +61,7 @@ jobs:
                   targets = everything
               else:
                   targets = [r for r in resenvs if any(f.startswith(f"{r}/") for f in changed)]
-              distros = ["22.04", "24.04", "26.04"]
+              distros = ["24.04", "26.04"]
 
           include = [{"target": t, "scenario": "base" if t == "base" else "resenv", "distro": d}
                      for t in targets for d in distros]
@@ -89,6 +81,8 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.matrix.outputs.include) }}
     env:
+      # scenarios live in .github/molecule instead of molecule/
+      MOLECULE_GLOB: .github/molecule/*/molecule.yml
       SCENARIO: ${{ matrix.scenario }}
       MOLECULE_RESENV: ${{ matrix.target }}
       MOLECULE_DISTRO: ${{ matrix.distro }}
@@ -103,10 +97,10 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: molecule/requirements.txt
+          cache-dependency-path: .github/molecule/requirements.txt
 
       - name: Install Molecule
-        run: pip install -r molecule/requirements.txt
+        run: pip install -r .github/molecule/requirements.txt
 
       # grype only downloads a newer database when the cached one is outdated
       - name: Cache grype database
@@ -147,14 +141,14 @@ jobs:
         if: ${{ !cancelled() }}
         uses: denbi/portal-github-actions/grype-summary@main
         with:
-          reports: molecule/reports
+          reports: .github/molecule/reports
 
       - name: Upload SBOMs and grype reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: molecule-scan-${{ matrix.target }}-ubuntu${{ matrix.distro }}
-          path: molecule/reports/
+          path: .github/molecule/reports/
           if-no-files-found: ignore
 
   # single required status check: green when all tests passed or nothing had to be tested

@@ -1,6 +1,6 @@
 ---
 # runs packer/packer_resenvs.yml like the image build does
-# MOLECULE_RESENV=guacamole MOLECULE_DISTRO=26.04 molecule test -s resenv
+# MOLECULE_GLOB=".github/molecule/*/molecule.yml" MOLECULE_RESENV=guacamole MOLECULE_DISTRO=26.04 molecule test -s resenv
 dependency:
   name: galaxy
   options:
@@ -45,7 +45,7 @@ provisioner:
   playbooks:
     # base.yml + SBOM before, SBOM after converge; grype reports only what the resenv adds
     prepare: prepare.yml
-    converge: ../../packer/packer_resenvs.yml
+    converge: ../../../packer/packer_resenvs.yml
     verify: verify.yml
     side_effect: ../scan/after.yml
 

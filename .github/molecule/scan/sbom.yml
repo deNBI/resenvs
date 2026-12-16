@@ -10,7 +10,7 @@
     scan_tools: "{{ (lookup('file', project_dir + '/packer/update_resenvs_images.yml') | from_yaml)[0].vars.scan_tools }}"
     scan_tools_dir: "{{ project_dir }}/packer/.bin"
     syft_version: "{{ (scan_tools | selectattr('name', '==', 'syft') | first).version }}"
-    report_dir: "{{ project_dir }}/molecule/reports"
+    report_dir: "{{ project_dir }}/.github/molecule/reports"
   tasks:
     - name: Download scan tools
       ansible.builtin.include_tasks:

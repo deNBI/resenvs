@@ -1,7 +1,7 @@
 ---
 # like packer: the resenv is built on the base image, so its packages are the baseline
 - name: Build base image state
-  ansible.builtin.import_playbook: ../../base/base.yml
+  ansible.builtin.import_playbook: ../../../base/base.yml
 
 - name: SBOM of the base image state
   ansible.builtin.import_playbook: ../scan/before.yml

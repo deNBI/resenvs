@@ -1,6 +1,6 @@
 ---
 # runs base/base.yml like the base image build does
-# MOLECULE_DISTRO=26.04 molecule test -s base
+# MOLECULE_GLOB=".github/molecule/*/molecule.yml" MOLECULE_DISTRO=26.04 molecule test -s base
 dependency:
   name: galaxy
   options:
@@ -40,7 +40,7 @@ provisioner:
   playbooks:
     # SBOM before and after converge, grype reports only new vulnerabilities
     prepare: ../scan/before.yml
-    converge: ../../base/base.yml
+    converge: ../../../base/base.yml
     side_effect: ../scan/after.yml
 
 scenario:

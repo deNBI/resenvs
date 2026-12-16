@@ -13,7 +13,7 @@
     scan_tools: "{{ (lookup('file', project_dir + '/packer/update_resenvs_images.yml') | from_yaml)[0].vars.scan_tools }}"
     grype_version: "{{ (scan_tools | selectattr('name', '==', 'grype') | first).version }}"
     grype_bin: "{{ project_dir }}/packer/.bin/grype-{{ grype_version }}/grype"
-    report: "{{ project_dir }}/molecule/reports/{{ inventory_hostname }}"
+    report: "{{ project_dir }}/.github/molecule/reports/{{ inventory_hostname }}"
   tasks:
     - name: Scan SBOMs with grype
       ansible.builtin.command: "{{ grype_bin }} sbom:{{ report }}.{{ item }}.sbom.json -q -o json={{ report }}.{{ item }}.grype.json"
@@ -23,7 +23,7 @@
 
     - name: Keep only new vulnerabilities
       ansible.builtin.command: >-
-        python3 {{ project_dir }}/molecule/scan/grype_diff.py
+        python3 {{ project_dir }}/.github/molecule/scan/grype_diff.py
         {{ report }}.before.grype.json {{ report }}.after.grype.json {{ report }}-grype.json
       delegate_to: localhost
       changed_when: false
