@@ -23,8 +23,10 @@ platforms:
       - /run/lock
     volumes:
       - /sys/fs/cgroup:/sys/fs/cgroup:rw
-      # own volume, overlay on overlay breaks Docker inside the container
+      # own volumes, overlay on overlay breaks Docker inside the container
+      # (containerd image store of Docker >= 29 lives in /var/lib/containerd)
       - /var/lib/docker
+      - /var/lib/containerd
 
 provisioner:
   name: ansible
