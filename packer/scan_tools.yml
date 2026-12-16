@@ -13,6 +13,9 @@
     checksum: "sha256:{{ release_url }}/{{ item.name }}_{{ item.version }}_checksums.txt"
     dest: "{{ scan_tools_dir }}/{{ item.name }}-{{ item.version }}/{{ archive }}"
     mode: "0644"
+    timeout: 120
+    retries: 3
+    delay: 5
   vars:
     release_url: "https://github.com/anchore/{{ item.name }}/releases/download/v{{ item.version }}"
     archive: "{{ item.name }}_{{ item.version }}_linux_{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}.tar.gz"
