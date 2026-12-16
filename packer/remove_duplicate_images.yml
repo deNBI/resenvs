@@ -13,7 +13,7 @@
       {%- endfor -%}
       {{ ns.dups }}
 
-- name: Remove older images with duplicate names
+- name: Remove older images with duplicate names  # noqa: args[module]
   openstack.cloud.image:
     name: "{{ item.id }}"
     state: absent

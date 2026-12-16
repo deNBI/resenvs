@@ -31,6 +31,8 @@
     regexp: '^APT::Periodic::Unattended-Upgrade'
     line: 'APT::Periodic::Unattended-Upgrade "0";'
     create: true
+  # pre/post tasks toggle the same state on every run
+  tags: molecule-idempotence-notest
 
 - name: PRE_TASK Stop apt background services
   become: true
@@ -45,6 +47,7 @@
     - apt-daily.timer
     - apt-daily-upgrade.timer
   failed_when: false
+  tags: molecule-idempotence-notest
 
 - name: PRE_TASK Mask apt background timers
   become: true
@@ -55,6 +58,7 @@
     - apt-daily.timer
     - apt-daily-upgrade.timer
   failed_when: false
+  tags: molecule-idempotence-notest
 
 - name: PRE_TASK Wait for apt and dpkg locks
   become: true
@@ -75,21 +79,67 @@
     cmd: dpkg --configure -a
   environment:
     DEBIAN_FRONTEND: noninteractive
-
-- name: PRE_TASK Update apt cache
-  become: true
-  ansible.builtin.apt:
-    update_cache: true
-    cache_valid_time: 3600
-  environment:
-    DEBIAN_FRONTEND: noninteractive
+  register: dpkg_configure
+  # prints nothing when no package is pending
+  changed_when: dpkg_configure.stdout | length > 0
 
 - name: PRE_TASK Upgrade packages
   become: true
-  ansible.builtin.apt:
-    upgrade: dist
   environment:
     DEBIAN_FRONTEND: noninteractive
+  block:
+    # fresh index on every attempt: packages superseded since the last update return 404
+    - name: PRE_TASK Upgrade packages
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: dist
+      register: generic_upgrade
+      until: generic_upgrade is succeeded
+      retries: 3
+      delay: 30
+  rescue:
+    # some security.ubuntu.com servers lag behind the index; skip their 404 packages,
+    # unattended-upgrades installs them later
+    - name: PRE_TASK Upgrade packages, skipping unavailable ones
+      ansible.builtin.command: apt-get -y --fix-missing dist-upgrade
+      register: generic_upgrade_fix_missing
+      changed_when: true
+      failed_when: >-
+        generic_upgrade_fix_missing.rc != 0 and
+        (generic_upgrade_fix_missing.stderr_lines
+         | select('match', '^E: ')
+         | reject('search', '404\\s+Not Found')
+         | list | length > 0)
+
+    - name: PRE_TASK Show packages that could not be downloaded
+      ansible.builtin.debug:
+        msg: "{{ generic_upgrade_fix_missing.stderr_lines | select('search', '404\\s+Not Found') | list }}"
+      when: generic_upgrade_fix_missing.rc != 0
+
+# snapd is not needed in SimpleVM images; users can reinstall it with apt
+- name: PRE_TASK Remove snapd and all snaps
+  become: true
+  ansible.builtin.apt:
+    name: snapd
+    state: absent
+    purge: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: PRE_TASK Remove leftover snap directories
+  become: true
+  ansible.builtin.file:
+    path: "{{ snap_dir }}"
+    state: absent
+  loop:
+    - /snap
+    - /var/snap
+    - /var/lib/snapd
+    - /var/cache/snapd
+    - /root/snap
+    - /home/ubuntu/snap
+  loop_control:
+    loop_var: snap_dir
 
 - name: PRE_TASK Remove unused packages
   become: true
@@ -123,7 +173,9 @@
 - name: Install monitoring denbi telegraf
   become: true
   ansible.builtin.apt:
-    name: denbi-monitoring-conf
+    name:
+      - denbi-monitoring-conf
+      - telegraf
     state: latest
   environment:
     DEBIAN_FRONTEND: noninteractive

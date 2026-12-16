@@ -5,6 +5,10 @@
     resenv: rstudio
     location: bielefeld
     upload_environment: staging
+    scan_tools:
+      - { name: grype, version: 0.121.2 }
+      - { name: syft, version: 1.45.1 }
+    scan_tools_dir: "{{ playbook_dir }}/.bin"
   vars_files:
     - tags.json
     - networks.json
@@ -23,8 +27,14 @@
       register: github_hash
       changed_when: false
 
-    - name: Get md5 Hash from resenv folder
-      ansible.builtin.shell: set -o pipefail &&  find ../generic ../{{ resenv }} -type f -exec md5sum {} \; | md5sum
+    # build files are listed one by one: packer/ also holds generated files
+    - name: Get md5 Hash from resenv folder and build files
+      ansible.builtin.shell: >-
+        set -o pipefail &&
+        find ../generic ../{{ resenv }}
+        ../packer/resenv.pkr.hcl ../packer/packer_resenvs.yml ../packer/requirements.yml
+        ../packer/scan_tools.yml ../packer/update_resenvs_images.yml
+        -type f -print0 | sort -z | xargs -0 md5sum | md5sum
       register: md5_hash
       args:
         executable: /bin/bash
@@ -134,7 +144,7 @@
         chosen_flavor: >-
           {{
             (flavor_info.flavors
-             | rejectattr('name', 'search', '(?i)(gpu|highmem)')
+             | rejectattr('name', 'search', 'gpu|highmem', ignorecase=true)
              | selectattr('disk', 'ge', base_image_virtual_size_gb | int)
              | selectattr('vcpus', 'ge', 2)
              | selectattr('ram', 'ge', resenv_min_ram_mb | int)
@@ -143,6 +153,10 @@
              | sort(attribute='disk')
              | first).name
           }}
+      when: update
+
+    - name: Download scan tools
+      ansible.builtin.include_tasks: scan_tools.yml
       when: update
 
     - name: Build new {{ resenv }} image - {{ os_distro }} {{ os_version }}
@@ -160,6 +174,8 @@
           -var "github_token={{ lookup('env', 'GITHUB_REPO_TOKEN') }}"
           -var "source_image_name={{ latest_base_image_name }}"
           -var "flavor={{ chosen_flavor }}"
+          -var "grype_bin={{ scan_tools_dir }}/grype-{{ (scan_tools | selectattr('name', '==', 'grype') | first).version }}/grype"
+          -var "syft_bin={{ scan_tools_dir }}/syft-{{ (scan_tools | selectattr('name', '==', 'syft') | first).version }}/syft"
           resenv.pkr.hcl
       when: update
       changed_when: false

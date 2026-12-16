@@ -1,0 +1,30 @@
+---
+# Downloads syft/grype (scan_tools) into scan_tools_dir
+- name: Create scan tool dirs
+  ansible.builtin.file:
+    path: "{{ scan_tools_dir }}/{{ item.name }}-{{ item.version }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ scan_tools }}"
+
+- name: Download scan tools (sha256 verified against release checksums)
+  ansible.builtin.get_url:
+    url: "{{ release_url }}/{{ archive }}"
+    checksum: "sha256:{{ release_url }}/{{ item.name }}_{{ item.version }}_checksums.txt"
+    dest: "{{ scan_tools_dir }}/{{ item.name }}-{{ item.version }}/{{ archive }}"
+    mode: "0644"
+  vars:
+    release_url: "https://github.com/anchore/{{ item.name }}/releases/download/v{{ item.version }}"
+    archive: "{{ item.name }}_{{ item.version }}_linux_{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}.tar.gz"
+  loop: "{{ scan_tools }}"
+
+- name: Extract scan tools
+  ansible.builtin.unarchive:
+    src: "{{ tool_dir }}/{{ item.name }}_{{ item.version }}_linux_{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}.tar.gz"
+    dest: "{{ tool_dir }}"
+    include: ["{{ item.name }}"]
+    extra_opts: [--no-same-owner]
+    creates: "{{ tool_dir }}/{{ item.name }}"
+  vars:
+    tool_dir: "{{ scan_tools_dir }}/{{ item.name }}-{{ item.version }}"
+  loop: "{{ scan_tools }}"

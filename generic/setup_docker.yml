@@ -1,36 +1,78 @@
 ---
-- name: Update and upgrade all packages
-  ansible.builtin.apt:
-    update_cache: true
-    upgrade: dist
-    cache_valid_time: 3600
-
+# apt-key is gone in Ubuntu 26.04, use a signed-by keyring instead
 - name: Add Docker's official GPG key
-  ansible.builtin.apt_key:
+  ansible.builtin.get_url:
     url: https://download.docker.com/linux/ubuntu/gpg
-    keyring: /etc/apt/keyrings/docker.gpg
-    state: present
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+
+# old entry with docker.gpg would conflict (Signed-By) on images built before
+- name: Remove old Docker repository entry
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [arch={{ arch_mapping[ansible_facts['architecture']] | default(ansible_facts['architecture']) }}
+      signed-by=/etc/apt/keyrings/docker.gpg]
+      https://download.docker.com/linux/ubuntu {{ ansible_facts['lsb']['codename'] }} stable
+    filename: docker
+    state: absent
+    update_cache: false
+  vars:
+    arch_mapping:
+      x86_64: amd64
 
 
 - name: Add Docker repository
   ansible.builtin.apt_repository:
     repo: >-
-      deb [arch={{ arch_mapping[ansible_architecture] | default(ansible_architecture) }}
-      signed-by=/etc/apt/keyrings/docker.gpg]
-      https://download.docker.com/linux/ubuntu {{ ansible_lsb.codename }} stable
+      deb [arch={{ arch_mapping[ansible_facts['architecture']] | default(ansible_facts['architecture']) }}
+      signed-by=/etc/apt/keyrings/docker.asc]
+      https://download.docker.com/linux/ubuntu {{ ansible_facts['lsb']['codename'] }} stable
     filename: docker
     state: present
   vars:
     arch_mapping:
       x86_64: amd64
 
+- name: Gather installed packages
+  ansible.builtin.package_facts:
+
+# a still running docker.socket from docker.io breaks socket activation of docker-ce
+- name: Stop Ubuntu Docker units before switching packages
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: stopped
+  loop:
+    - docker.service
+    - docker.socket
+    - containerd.service
+  when: "'docker.io' in ansible_facts.packages"
+  tags: install
+
+# Ubuntu's docker.io ships older Go modules than Docker CE and conflicts with it
+- name: Remove Ubuntu Docker packages
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - containerd
+      - runc
+      - docker-buildx
+      - docker-compose-v2
+    state: absent
+  register: docker_removed
+  tags: install
+
 - name: Install Docker
   apt:
     name:
-      - docker.io
-      - python3-docker
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
       - docker-compose-plugin
-    state: present
+      - python3-docker
+    state: latest
+    update_cache: true
+  register: docker_installed
   tags: install
 
 - name: Configure Docker
@@ -43,23 +85,64 @@
     owner: root
     group: root
     mode: "0o644"
+  register: docker_config
 
 - name: Create docker group and change GID
   group:
     name: docker
     gid: 1234
     state: present
+  register: docker_group
 
 - name: Append ubuntu user to group docker
   user:
     name: ubuntu
     append: true
     groups: docker
+- name: Check whether Docker is running
+  ansible.builtin.command: systemctl is-active docker.service
+  register: docker_active
+  changed_when: false
+  failed_when: false
+
+# only restart when something changed, keeps the playbook idempotent
 - name: Restart Docker
-  ansible.builtin.systemd:
-    name: docker
-    state: restarted
-    daemon_reload: true
+  when: >-
+    docker_active.rc != 0
+    or [docker_removed, docker_installed, docker_config, docker_group]
+    | map('default', {}) | select('changed') | list | length > 0
+  block:
+    - name: Reset failed state of Docker units
+      ansible.builtin.command: systemctl reset-failed docker.service docker.socket
+      changed_when: false
+      failed_when: false
+
+    - name: Restart Docker socket
+      ansible.builtin.systemd:
+        name: docker.socket
+        state: restarted
+        daemon_reload: true
+
+    - name: Restart Docker service
+      ansible.builtin.systemd:
+        name: docker
+        state: restarted
+  rescue:
+    - name: Collect Docker logs
+      ansible.builtin.shell: |
+        systemctl status docker.service docker.socket containerd.service --no-pager || true
+        journalctl -u docker -u docker.socket -u containerd --no-pager -n 100 || true
+        cat /etc/docker/daemon.json || true
+      register: docker_logs
+      changed_when: false
+
+    - name: Show Docker logs
+      ansible.builtin.debug:
+        var: docker_logs.stdout_lines
+
+    - name: Fail after showing Docker logs
+      ansible.builtin.fail:
+        msg: Docker did not start, see the logs above
 
 - name: Ensure docker group exists
   ansible.builtin.group:
