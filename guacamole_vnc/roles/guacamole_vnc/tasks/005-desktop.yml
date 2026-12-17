@@ -65,7 +65,7 @@
       Signed-By: /etc/apt/keyrings/packages.mozilla.org.asc
     mode: "0644"
 
-# 1000 is needed to replace Ubuntu's 1:1snap1 transitional package
+# > 1000 to downgrade an installed 1:1snap1 transitional package (its epoch makes it newer)
 - name: Configure APT pinning for Mozilla Firefox
   become: true
   ansible.builtin.copy:
@@ -73,7 +73,7 @@
     content: |
       Package: *
       Pin: origin packages.mozilla.org
-      Pin-Priority: 1000
+      Pin-Priority: 1001
     mode: "0644"
 
 - name: Install Firefox from APT
@@ -81,6 +81,7 @@
   ansible.builtin.apt:
     name: firefox
     state: latest
+    allow_downgrade: true
     update_cache: true
 
 - name: Install TigerVNC Server
