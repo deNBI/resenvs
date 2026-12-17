@@ -70,14 +70,21 @@ build {
     ]
   }
 
+  # boot the upgraded kernel, otherwise the old running one stays in the image
+  provisioner "shell" {
+    inline            = ["sudo systemctl reboot"]
+    expect_disconnect = true
+  }
+
   # autoremove keeps a fallback kernel; purge all but the running and the newest one
   provisioner "shell" {
-    inline = [
+    pause_before = "30s"
+    inline       = [
       "running=$(uname -r | sed 's/-[a-z]*$//')",
       "newest=$(dpkg-query -W -f='$${Package}\\n' 'linux-image-[0-9]*' | sed 's/^linux-image-//;s/-[a-z]*$//' | sort -V | tail -1)",
       "old=$(dpkg-query -W -f='$${db:Status-Status} $${Package}\\n' | awk '$1==\"installed\"{print $2}' | grep -E -- '^linux-.*-[0-9]+\\.[0-9]+\\.[0-9]+-[0-9]+(-|$)' | grep -vE -- \"-($running|$newest)(-|$)\" || true)",
       "echo \"--- Kernel cleanup: running=$running newest=$newest\"",
-      "if [ -n \"$old\" ]; then echo \"Purging: $old\"; sudo DEBIAN_FRONTEND=noninteractive apt-get purge -y $old; fi",
+      "if [ -n \"$old\" ]; then echo \"Purging: $old\"; sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 purge -y $old; fi",
     ]
   }
 
