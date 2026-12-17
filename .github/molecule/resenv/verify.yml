@@ -20,7 +20,9 @@
         path: /guacamole/
       guacamole_vnc:
         services: [guacd, "{{ tomcat }}"]
-        boot_units: [vncserver@ubuntu.service]
+        # only enabled by the build, started here to check guacd has a VNC server
+        start_units: [vncserver@ubuntu.service]
+        tcp_ports: [5901]
         path: /guacamole/
       rstudio:
         services: [rstudio-server]
@@ -57,6 +59,24 @@
       ansible.builtin.command: systemctl is-enabled {{ item }}
       loop: "{{ (resenv_checks.services | default([])) + (resenv_checks.boot_units | default([])) }}"
       changed_when: false
+
+    - name: Start units that only run after boot
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        state: started
+      loop: "{{ resenv_checks.start_units | default([]) }}"
+
+    - name: Check started units are enabled and active
+      ansible.builtin.shell: systemctl is-enabled --quiet {{ item }} && systemctl is-active {{ item }}
+      loop: "{{ resenv_checks.start_units | default([]) }}"
+      changed_when: false
+
+    - name: Check local ports listen
+      ansible.builtin.wait_for:
+        port: "{{ item }}"
+        host: 127.0.0.1
+        timeout: 60
+      loop: "{{ resenv_checks.tcp_ports | default([]) }}"
 
     # services may still be starting after converge
     - name: Check web endpoint answers on the metadata port

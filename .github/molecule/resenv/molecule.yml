@@ -13,6 +13,8 @@ driver:
 platforms:
   - name: ${MOLECULE_RESENV:-guacamole}-${MOLECULE_DISTRO:-24.04}
     image: ubuntu:${MOLECULE_DISTRO:-24.04}
+    # resolvable without underscores, vncserver needs hostname -f
+    hostname: resenv
     dockerfile: ../Dockerfile.j2
     pre_build_image: false
     privileged: true
