@@ -1,5 +1,6 @@
 /plans
 .idea
+./claude
 packer/reports/
 packer/.bin/
 .github/molecule/reports/

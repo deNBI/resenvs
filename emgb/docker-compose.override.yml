@@ -14,6 +14,19 @@ services:
 
   blast:
     restart: always
+    build:
+      # upstream python:3.6 (bullseye) no longer builds; 3.12 is the newest apistar 0.5 and biopython<1.84 run on
+      dockerfile_inline: &blast_dockerfile |
+        FROM python:3.12
+        COPY makeblastdb.sh /usr/local/bin/
+        RUN apt-get update && \
+            apt-get install -y ncbi-blast+ && \
+            pip3 install "apistar==0.5.*" "werkzeug==2.*" uwsgi "biopython<1.84" && \
+            chmod +x /usr/local/bin/makeblastdb.sh && \
+            apt-get clean && \
+            rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
   targetdb:
     restart: always
+    build:
+      dockerfile_inline: *blast_dockerfile
