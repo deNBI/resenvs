@@ -75,6 +75,7 @@ source "openstack" "resenv" {
   image_name                = "${local.image_prefix}-${var.os_distro}${var.os_version} de.NBI (${formatdate("YYYY-MM-DD", timestamp())})"
   source_image_name         = var.source_image_name
   networks                  = [var.network]
+  security_groups           = ["default", "defaultSimpleVM"]
   flavor                    = var.flavor
   ssh_username              = "ubuntu"
   ssh_clear_authorized_keys = true
