@@ -95,14 +95,16 @@
 # a ~/.vnc symlink skips that and still works for 1.13 (24.04)
 - name: Ensure TigerVNC config directories exist for ubuntu user
   ansible.builtin.file:
-    path: "{{ item.path }}"
+    path: "{{ guacamole_vnc_vnc_dir.path }}"
     state: directory
     owner: ubuntu
     group: ubuntu
-    mode: "{{ item.mode }}"
+    mode: "{{ guacamole_vnc_vnc_dir.mode }}"
   loop:
     - {path: /home/ubuntu/.config, mode: "0755"}
     - {path: /home/ubuntu/.config/tigervnc, mode: "0700"}
+  loop_control:
+    loop_var: guacamole_vnc_vnc_dir
   become: true
 
 - name: Link ~/.vnc to the TigerVNC config directory
