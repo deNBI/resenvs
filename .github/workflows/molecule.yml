@@ -150,6 +150,7 @@ jobs:
           name: molecule-scan-${{ matrix.target }}-ubuntu${{ matrix.distro }}
           path: .github/molecule/reports/
           if-no-files-found: ignore
+          retention-days: 3
 
   # single required status check: green when all tests passed or nothing had to be tested
   result:
