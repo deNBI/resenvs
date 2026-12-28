@@ -66,6 +66,19 @@
       Package: *
       Pin: origin packages.mozilla.org
       Pin-Priority: 1001
+
+      Package: firefox*
+      Pin: release o=Ubuntu
+      Pin-Priority: -1
+    mode: "0644"
+
+# else unattended-upgrades replaces it with Ubuntu's snap package (higher epoch)
+- name: Allow unattended-upgrades to update Firefox from Mozilla
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/51unattended-upgrades-firefox
+    content: |
+      Unattended-Upgrade::Origins-Pattern:: "site=packages.mozilla.org";
     mode: "0644"
 
 - name: Install Firefox from APT
